@@ -1,5 +1,42 @@
 # Why Système D?
 
+## Handwritten overview
+
+Système D is an editor for musical sketches.
+It is a web application that is completely vibe coded.
+It's designer doesn't know how the code looks and doesn't want to know.
+
+The representation of time is linear and visual.
+Time can be subdivided using a hierarchy of rulers.
+One ruler can be derived from the other, such that the former has M intersections where the latter has N intersections.
+
+The app allows the user to:
+- define cheap sounding instruments and singing voices
+- draw notes along the rulers
+- midi export
+- lilypond export
+
+Among the app's peculiarities are:
+- control mostly via keyboard commands and some mouse gestures
+- organization of keyboard commands into modes
+- in-app documentation
+- peculiar colour scheme
+
+Système D is not a comprehensive music production system.
+
+The envisioned workfow is to:
+- make a coarse sketch of a piece of music in système d
+- export as midi and paste into a DAW
+- export lilypond and refine the score by hand or other means
+
+Why not just use a DAW or Lilypond or another music notation software from the start?
+
+If you want to write something that looks like Ferneyhough and sounds like Nancarrow, and if you are a musical semi-illiterate, then it's probably easier in Système D.
+
+Well, you get the picture.
+
+## AI generated overview
+
 Système D is a composition editor for people who think about music in time and proportion. Instead of starting from bars and note values, you start from a main ruler and divide it: into halves, thirds, fives, or any ratio you like. Every sub-ruler you derive becomes a grid you can draw on, so rhythms that are awkward to write in standard notation, such as five against seven or a tuplet inside a tuplet, are as easy to place as plain quarter notes.
 
 You compose by drawing rectangles in lanes. Each rectangle is a sound with a start, a length and a pitch, and it snaps to the marks of the ruler you have selected. You can see at a glance how the voices relate to each other, how long each sound lasts, and where the gaps are. Nothing is hidden behind symbols; the picture is the music.
