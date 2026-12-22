@@ -5,7 +5,8 @@
  * "m s" the sheet mode, "m a" the about mode, "m y" the why mode, "m w" the what mode.
  *
  * The keys of each mode are described here, next to what they do, and the help overlay is made from these
- * descriptions; keep them in step with the code when keys change.
+ * descriptions; the cheat sheet (cheatsheet.ts) is made from the short texts ("brief") and MODE_BRIEFS. Keep both
+ * in step with the code when keys change.
  */
 
 import { DRUMS, type Drum } from './drums';
@@ -68,6 +69,24 @@ export const MODE_SUMMARIES: Record<Mode, string> = {
   sheet: 'create, copy, rename, delete and go to worksheets. Each has its own sub-rulers, rectangles, segment lines, view and borders, and is exported on its own; the lanes, the BPM and the mode are shared',
 };
 
+/** What each mode is for, in two or three words, for the cheat sheet. */
+export const MODE_BRIEFS: Record<Mode, string> = {
+  depeche: 'the everyday mode',
+  content: 'pitch, chord, text, drums',
+  help: 'this overview',
+  about: 'about Système D',
+  why: 'why Système D',
+  what: 'what is what',
+  extension: 'resize rectangles',
+  lane: 'manage lanes',
+  ruler: 'manage rulers',
+  border: 'set the borders',
+  transport: 'play and stop',
+  next: 'add one after the other',
+  pattern: 'copy and paste patterns',
+  sheet: 'manage worksheets',
+};
+
 /** Help, about, why and what mode show a box over the work; leaving them goes back to the mode before, as it was. */
 export const OVERLAY_MODES: readonly Mode[] = ['help', 'about', 'why', 'what'];
 export const isOverlayMode = (mode: Mode) => OVERLAY_MODES.includes(mode);
@@ -127,6 +146,8 @@ interface Binding {
   key: string;
   command: Command;
   description: string;
+  /** A few words for the cheat sheet. */
+  brief: string;
   /** Keys described together in OTHER_KEYS, e.g. the digits, have no row of their own in the help overlay. */
   unlisted?: boolean;
 }
@@ -135,29 +156,31 @@ interface Binding {
 export interface KeyHelp {
   keys: string;
   description: string;
+  /** A few words for the cheat sheet. */
+  brief: string;
 }
 
 /** The commands of lane and ruler mode; "lane" or "ruler" is filled in. */
 const listBindings = (thing: string, create: Binding): Binding[] => [
   create,
-  { key: 'f', command: { action: 'select', offset: 1 }, description: `select the ${thing} below` },
-  { key: 'd', command: { action: 'select', offset: -1 }, description: `select the ${thing} above` },
-  { key: 'j', command: { action: 'move', offset: 1 }, description: `move the selected ${thing} down` },
-  { key: 'k', command: { action: 'move', offset: -1 }, description: `move the selected ${thing} up` },
-  { key: 'r', command: { action: 'remove' }, description: `remove the selected ${thing}` },
+  { key: 'f', command: { action: 'select', offset: 1 }, brief: `select the ${thing} below`, description: `select the ${thing} below` },
+  { key: 'd', command: { action: 'select', offset: -1 }, brief: `select the ${thing} above`, description: `select the ${thing} above` },
+  { key: 'j', command: { action: 'move', offset: 1 }, brief: `move the ${thing} down`, description: `move the selected ${thing} down` },
+  { key: 'k', command: { action: 'move', offset: -1 }, brief: `move the ${thing} up`, description: `move the selected ${thing} up` },
+  { key: 'r', command: { action: 'remove' }, brief: `remove the ${thing}`, description: `remove the selected ${thing}` },
 ];
 
 /** Undo and redo, the same in every mode but the overlays. */
 const UNDO_BINDINGS: Binding[] = [
   {
     key: 'z',
-    command: { action: 'undo' },
+    command: { action: 'undo' }, brief: 'undo',
     description:
       'undo the last change to the project, made in any mode or worksheet: to rectangles, rulers, lanes, segment lines, the BPM lane, worksheets or the BPM; one step is what one key, one click or drag, or one visit to a text field changed. A change made in another worksheet shows that worksheet. The highlight and the green line or paste cursor shown go back to where they were. Ctrl+Z does the same outside text fields',
   },
   {
     key: 'y',
-    command: { action: 'redo' },
+    command: { action: 'redo' }, brief: 'redo',
     description: 'redo the last undone change; a new change makes what was undone final. Ctrl+Y or Ctrl+Shift+Z does the same outside text fields',
   },
 ];
@@ -168,284 +191,284 @@ const DRUM_KEYS: Record<Drum['name'], string> = { bd: 'b', sn: 's', hc: 'f', ho:
 const drumBindings = (): Binding[] =>
   DRUMS.map((drum) => ({
     key: DRUM_KEYS[drum.name],
-    command: { action: 'drum', drum: drum.name },
+    command: { action: 'drum', drum: drum.name }, brief: drum.label.toLowerCase(),
     description: `in a drum lane, choose the ${drum.label.toLowerCase()} (${drum.name}) in the Pitch field; Enter makes the highlighted rectangle that drum`,
   }));
 
 const BINDINGS: Record<Mode, Binding[]> = {
   depeche: [
-    { key: 'h', command: { action: 'highlight', direction: 'left' }, description: 'highlight the rectangle to the left on the same lane' },
-    { key: 'l', command: { action: 'highlight', direction: 'right' }, description: 'highlight the rectangle to the right on the same lane' },
-    { key: 'j', command: { action: 'highlight', direction: 'down' }, description: 'highlight the nearest rectangle on the next lane below that has rectangles' },
-    { key: 'k', command: { action: 'highlight', direction: 'up' }, description: 'highlight the nearest rectangle on the next lane above that has rectangles' },
-    { key: 'g', command: { action: 'mark' }, description: 'go to the Mark field; type a mark of the main ruler and press Enter to scroll there' },
+    { key: 'h', command: { action: 'highlight', direction: 'left' }, brief: 'highlight left', description: 'highlight the rectangle to the left on the same lane' },
+    { key: 'l', command: { action: 'highlight', direction: 'right' }, brief: 'highlight right', description: 'highlight the rectangle to the right on the same lane' },
+    { key: 'j', command: { action: 'highlight', direction: 'down' }, brief: 'highlight down', description: 'highlight the nearest rectangle on the next lane below that has rectangles' },
+    { key: 'k', command: { action: 'highlight', direction: 'up' }, brief: 'highlight up', description: 'highlight the nearest rectangle on the next lane above that has rectangles' },
+    { key: 'g', command: { action: 'mark' }, brief: 'go to the Mark field', description: 'go to the Mark field; type a mark of the main ruler and press Enter to scroll there' },
     {
       key: 'c',
-      command: { action: 'copy' },
+      command: { action: 'copy' }, brief: 'copy the rectangle',
       description:
         'copy the highlighted rectangle with its content, its length and the rulers its edges lie on, into the clipboard, which c in pattern mode copies into too; it replaces what was copied before, and stays also in other worksheets',
     },
     {
       key: 'p',
-      command: { action: 'cursor' },
+      command: { action: 'cursor' }, brief: 'show or hide the paste cursor',
       description:
         'show or hide the paste cursor; needs something copied, a rectangle here or a pattern in pattern mode. It starts at the highlighted rectangle, on its lane (or as far down as the copy fits), or on the top lane at the left of the view; h and l move it to its previous or next place, j and k a lane down or up. It is green where the space is empty and red where a rectangle is in the way. The Placement field (r in pattern mode) says how: Exact keeps every edge on a line of its own ruler, so the cursor only stops where all edges land on their lines; Free stops on the lines of the selected ruler and keeps the lengths, an edge off its ruler taking another ruler with a line there; Quantized moves every edge to the nearest line of the selected ruler, dropping rectangles whose edges meet; Scaled stretches or squeezes the copy so that the ruler of the start of its leftmost rectangle becomes the selected ruler',
     },
-    { key: 'v', command: { action: 'paste' }, description: 'paste the copy where the paste cursor is, if its space is empty (green), like p and v in pattern mode; rectangles that quantizing drops are outlined faintly and not pasted. The cursor then moves on to its first place after the pasted copy' },
+    { key: 'v', command: { action: 'paste' }, brief: 'paste', description: 'paste the copy where the paste cursor is, if its space is empty (green), like p and v in pattern mode; rectangles that quantizing drops are outlined faintly and not pasted. The cursor then moves on to its first place after the pasted copy' },
   ],
   content: [
-    { key: 'h', command: { action: 'highlight', direction: 'left' }, description: 'highlight the rectangle to the left on the same lane' },
-    { key: 'l', command: { action: 'highlight', direction: 'right' }, description: 'highlight the rectangle to the right on the same lane' },
-    { key: 'j', command: { action: 'highlight', direction: 'down' }, description: 'highlight the nearest rectangle on the next lane below that has rectangles' },
-    { key: 'k', command: { action: 'highlight', direction: 'up' }, description: 'highlight the nearest rectangle on the next lane above that has rectangles' },
+    { key: 'h', command: { action: 'highlight', direction: 'left' }, brief: 'highlight left', description: 'highlight the rectangle to the left on the same lane' },
+    { key: 'l', command: { action: 'highlight', direction: 'right' }, brief: 'highlight right', description: 'highlight the rectangle to the right on the same lane' },
+    { key: 'j', command: { action: 'highlight', direction: 'down' }, brief: 'highlight down', description: 'highlight the nearest rectangle on the next lane below that has rectangles' },
+    { key: 'k', command: { action: 'highlight', direction: 'up' }, brief: 'highlight up', description: 'highlight the nearest rectangle on the next lane above that has rectangles' },
     {
       key: 'p',
-      command: { action: 'pitch' },
+      command: { action: 'pitch' }, brief: 'edit the pitch or drum',
       description:
         'go to the Pitch field of the highlighted rectangle; type <octave><letter><accidental>, e.g. 5a# or 3bb, and press Enter. In a drum lane, choose the drum with the arrow keys or the drum keys and press Enter',
     },
     {
       key: 'v',
-      command: { action: 'chord' },
+      command: { action: 'chord' }, brief: 'edit the chord',
       description:
         'go to the Chord field of the highlighted rectangle, in a lane with a waveform sound: whole numbers separated by spaces, each a note that many semitones above the pitch, e.g. 4 7 for a major chord; empty for a single note',
     },
     {
       key: 't',
-      command: { action: 'text' },
+      command: { action: 'text' }, brief: 'edit the X-SAMPA',
       description: 'go to the X-SAMPA field of the highlighted rectangle, in a voice lane, to edit what it sings in phonetic notation',
     },
     {
       key: 'n',
-      command: { action: 'lyric' },
+      command: { action: 'lyric' }, brief: 'edit the lyric',
       description:
         'go to the Lyric field of the highlighted rectangle, in a voice lane, to edit its lyric in the normal spelling of its language; it is not sung, but the MIDI and LilyPond exports take it',
     },
     ...drumBindings(),
     {
       key: 'i',
-      command: { action: 'listen' },
+      command: { action: 'listen' }, brief: 'listen to the rectangle',
       description:
         'play the highlighted rectangle, with its chord, until o; not while the transport is playing. It follows changes of pitch, chord and drum, and stops when the rectangle is deleted or content mode is left',
     },
-    { key: 'o', command: { action: 'silence' }, description: 'stop the rectangle played with i' },
+    { key: 'o', command: { action: 'silence' }, brief: 'stop listening', description: 'stop the rectangle played with i' },
   ],
   next: [
     ...Array.from({ length: 10 }, (_, digit): Binding => ({
       key: String(digit),
-      command: { action: 'digit', digit },
+      command: { action: 'digit', digit }, brief: '',
       description: '',
       unlisted: true,
     })),
-    { key: 'h', command: { action: 'line', direction: 'left' }, description: 'move the green line to the previous mark of the selected ruler' },
-    { key: 'l', command: { action: 'line', direction: 'right' }, description: 'move the green line to the next mark of the selected ruler' },
-    { key: 'j', command: { action: 'line', direction: 'down' }, description: 'move the green line to the lane below, at the same place' },
-    { key: 'k', command: { action: 'line', direction: 'up' }, description: 'move the green line to the lane above, at the same place' },
-    { key: 'Backspace', command: { action: 'erase' }, description: 'take back the last digit of the length' },
-    { key: 'Esc', command: { action: 'clear' }, description: 'drop the length typed so far' },
+    { key: 'h', command: { action: 'line', direction: 'left' }, brief: 'green line to the previous mark', description: 'move the green line to the previous mark of the selected ruler' },
+    { key: 'l', command: { action: 'line', direction: 'right' }, brief: 'green line to the next mark', description: 'move the green line to the next mark of the selected ruler' },
+    { key: 'j', command: { action: 'line', direction: 'down' }, brief: 'green line a lane down', description: 'move the green line to the lane below, at the same place' },
+    { key: 'k', command: { action: 'line', direction: 'up' }, brief: 'green line a lane up', description: 'move the green line to the lane above, at the same place' },
+    { key: 'Backspace', command: { action: 'erase' }, brief: 'take back a digit', description: 'take back the last digit of the length' },
+    { key: 'Esc', command: { action: 'clear' }, brief: 'drop the length', description: 'drop the length typed so far' },
     {
       key: 'r',
-      command: { action: 'space' },
+      command: { action: 'space' }, brief: 'add an empty space',
       description: 'leave an empty space of the typed length after the green line; the line moves to its right end',
     },
     {
       key: 'p',
-      command: { action: 'rectangle' },
+      command: { action: 'rectangle' }, brief: 'add a rectangle',
       description:
         'put a rectangle of the typed length after the green line, with the content of the rectangle before it on that lane, and go to its Pitch field: type the pitch, e.g. 5a#, or Enter alone to keep the copied one, or in a drum lane choose the drum with the arrow keys or the drum keys of content mode, and press Enter. The line then moves to its right end',
     },
   ],
   pattern: [
-    { key: 'h', command: { action: 'highlight', direction: 'left' }, description: 'move the select cursor to the rectangle to the left on its lane, between the borders; while the paste cursor is shown, move it to its previous place: in Exact placement by the period all the edges\' rulers share, otherwise to the previous mark of the selected ruler (the main ruler if none is selected)' },
-    { key: 'l', command: { action: 'highlight', direction: 'right' }, description: 'move the select cursor to the rectangle to the right on its lane, between the borders; while the paste cursor is shown, move it to its next place: in Exact placement by the period all the edges\' rulers share, otherwise to the next mark of the selected ruler (the main ruler if none is selected)' },
+    { key: 'h', command: { action: 'highlight', direction: 'left' }, brief: 'cursor left', description: 'move the select cursor to the rectangle to the left on its lane, between the borders; while the paste cursor is shown, move it to its previous place: in Exact placement by the period all the edges\' rulers share, otherwise to the previous mark of the selected ruler (the main ruler if none is selected)' },
+    { key: 'l', command: { action: 'highlight', direction: 'right' }, brief: 'cursor right', description: 'move the select cursor to the rectangle to the right on its lane, between the borders; while the paste cursor is shown, move it to its next place: in Exact placement by the period all the edges\' rulers share, otherwise to the next mark of the selected ruler (the main ruler if none is selected)' },
     {
       key: 'j',
-      command: { action: 'highlight', direction: 'down' },
+      command: { action: 'highlight', direction: 'down' }, brief: 'cursor down',
       description: 'move the select cursor to the lane below, onto its rectangle nearest the cursor between the borders, if it has one; while the paste cursor is shown, move it a lane down, if the pattern still fits on the lanes',
     },
     {
       key: 'k',
-      command: { action: 'highlight', direction: 'up' },
+      command: { action: 'highlight', direction: 'up' }, brief: 'cursor up',
       description: 'move the select cursor to the lane above, onto its rectangle nearest the cursor between the borders, if it has one; while the paste cursor is shown, move it a lane up',
     },
     {
       key: 'a',
-      command: { action: 'choose', scope: 'all' },
+      command: { action: 'choose', scope: 'all' }, brief: 'choose all between the borders',
       description: 'choose all rectangles between the borders; if all of them are chosen already, unchoose them all',
     },
     {
       key: 's',
-      command: { action: 'choose', scope: 'lane' },
+      command: { action: 'choose', scope: 'lane' }, brief: 'choose the lane between the borders',
       description: "choose all rectangles between the borders on the cursor's lane; if all of them are chosen already, unchoose them",
     },
-    { key: 'd', command: { action: 'choose', scope: 'one' }, description: 'choose the rectangle under the select cursor, or unchoose it if it is chosen' },
+    { key: 'd', command: { action: 'choose', scope: 'one' }, brief: 'choose the rectangle', description: 'choose the rectangle under the select cursor, or unchoose it if it is chosen' },
     {
       key: 'c',
-      command: { action: 'copy' },
+      command: { action: 'copy' }, brief: 'copy the chosen',
       description:
         'copy the chosen rectangles as a pattern, as wide as between the borders, into the clipboard, which c in depeche mode copies into too. It stays as it was copied, whatever happens to the lanes and rectangles afterwards, until something else is copied, also after leaving pattern mode and in other worksheets',
     },
     {
       key: 'x',
-      command: { action: 'cut' },
+      command: { action: 'cut' }, brief: 'cut the chosen',
       description: 'cut: copy the chosen rectangles as a pattern, like c, and delete them from where they are',
     },
     {
       key: 'p',
-      command: { action: 'cursor' },
+      command: { action: 'cursor' }, brief: 'show or hide the paste cursor',
       description:
         'show or hide the paste cursor; needs something copied, a pattern here or a rectangle in depeche mode. It is as wide as the pattern (scaled in Scaled placement) and covers as many lanes as it, at its first place right of the right border (or of the rightmost rectangle without borders), on the lanes the pattern was copied from. It is green where the space is empty and red where a rectangle is in the way; rectangles that quantizing drops are outlined faintly. While another kind of paste cursor (i, o or t) is shown, switch to this one. The Placement field (r in pattern mode) says how: Exact keeps every edge on a line of its own ruler, so the cursor only stops where all edges land on their lines; Free stops on the lines of the selected ruler and keeps the lengths, an edge off its ruler taking another ruler with a line there; Quantized moves every edge to the nearest line of the selected ruler, dropping rectangles whose edges meet; Scaled stretches or squeezes the copy so that the ruler of the start of its leftmost rectangle becomes the selected ruler',
     },
     {
       key: 'i',
-      command: { action: 'integrate' },
+      command: { action: 'integrate' }, brief: 'integrating paste cursor',
       description:
         'show or hide the integrating paste cursor; needs a copied pattern. It is shown like the paste cursor of p, but dashed, and it marks each rectangle of the pattern on its own: green where its place is empty, red where it overlaps a rectangle. While another kind of paste cursor (p, o or t) is shown, switch to this one',
     },
     {
       key: 'o',
-      command: { action: 'overwrite' },
+      command: { action: 'overwrite' }, brief: 'overwriting paste cursor',
       description:
         'show or hide the overwriting paste cursor; needs a copied pattern. It is shown like the paste cursor of p, but dashed; the rectangles of the pattern are green, and the rectangles they overlap, which pasting deletes, red. While another kind of paste cursor (p, i or t) is shown, switch to this one',
     },
     {
       key: 't',
-      command: { action: 'trim' },
+      command: { action: 'trim' }, brief: 'trimming paste cursor',
       description:
         'show or hide the trimming paste cursor; needs a copied pattern. It is shown like the paste cursor of p, but dashed; the rectangles of the pattern are green where their places are empty and red where they cut into rectangles, which pasting shortens or splits so that just their places are freed. While another kind of paste cursor (p, i or o) is shown, switch to this one',
     },
     {
       key: 'v',
-      command: { action: 'paste' },
+      command: { action: 'paste' }, brief: 'paste',
       description:
         'paste the pattern where the paste cursor is, if the space is empty (green); with the integrating cursor of i, paste only its green rectangles, into the empty places between the rectangles already there; with the overwriting cursor of o, paste all its rectangles, deleting the red ones in their way; with the trimming cursor of t, paste all its rectangles, shortening or splitting those in their way so that just their places are freed. The cursor then moves on to its first place after the pasted pattern, so that repeated v pastes the pattern again and again in a row',
     },
     {
       key: 'r',
-      command: { action: 'placement' },
+      command: { action: 'placement' }, brief: 'switch the placement',
       description: 'switch the placement of pastes, here and in depeche mode: Exact, Free, Quantized, Scaled, then Exact again (see p)',
     },
   ],
   help: [
-    { key: 'j', command: { action: 'scroll', offset: 1 }, description: 'scroll down' },
-    { key: 'k', command: { action: 'scroll', offset: -1 }, description: 'scroll up' },
-    { key: 'Esc', command: { action: 'leave' }, description: 'close the overview and go back to the previous mode' },
+    { key: 'j', command: { action: 'scroll', offset: 1 }, brief: 'scroll down', description: 'scroll down' },
+    { key: 'k', command: { action: 'scroll', offset: -1 }, brief: 'scroll up', description: 'scroll up' },
+    { key: 'Esc', command: { action: 'leave' }, brief: 'close', description: 'close the overview and go back to the previous mode' },
   ],
-  about: [{ key: 'Esc', command: { action: 'leave' }, description: 'close the about box and go back to the previous mode' }],
+  about: [{ key: 'Esc', command: { action: 'leave' }, brief: 'close', description: 'close the about box and go back to the previous mode' }],
   why: [
-    { key: 'j', command: { action: 'scroll', offset: 1 }, description: 'scroll down' },
-    { key: 'k', command: { action: 'scroll', offset: -1 }, description: 'scroll up' },
-    { key: 'Esc', command: { action: 'leave' }, description: 'close the why box and go back to the previous mode' },
+    { key: 'j', command: { action: 'scroll', offset: 1 }, brief: 'scroll down', description: 'scroll down' },
+    { key: 'k', command: { action: 'scroll', offset: -1 }, brief: 'scroll up', description: 'scroll up' },
+    { key: 'Esc', command: { action: 'leave' }, brief: 'close', description: 'close the why box and go back to the previous mode' },
   ],
   what: [
-    { key: 'j', command: { action: 'scroll', offset: 1 }, description: 'scroll down' },
-    { key: 'k', command: { action: 'scroll', offset: -1 }, description: 'scroll up' },
-    { key: 'Esc', command: { action: 'leave' }, description: 'close the what box and go back to the previous mode' },
+    { key: 'j', command: { action: 'scroll', offset: 1 }, brief: 'scroll down', description: 'scroll down' },
+    { key: 'k', command: { action: 'scroll', offset: -1 }, brief: 'scroll up', description: 'scroll up' },
+    { key: 'Esc', command: { action: 'leave' }, brief: 'close', description: 'close the what box and go back to the previous mode' },
   ],
   extension: [
-    { key: 's', command: { action: 'resize', side: 'left', offset: -1 }, description: 'move the left edge of the highlighted rectangle to the previous mark of the selected ruler, which it then lies on' },
-    { key: 'g', command: { action: 'resize', side: 'left', offset: 1 }, description: 'move the left edge of the highlighted rectangle to the next mark of the selected ruler, which it then lies on; it cannot reach the right edge' },
-    { key: 'h', command: { action: 'resize', side: 'right', offset: -1 }, description: 'move the right edge of the highlighted rectangle to the previous mark of the selected ruler, which it then lies on; it cannot reach the left edge' },
-    { key: 'l', command: { action: 'resize', side: 'right', offset: 1 }, description: 'move the right edge of the highlighted rectangle to the next mark of the selected ruler, which it then lies on' },
+    { key: 's', command: { action: 'resize', side: 'left', offset: -1 }, brief: 'left edge back', description: 'move the left edge of the highlighted rectangle to the previous mark of the selected ruler, which it then lies on' },
+    { key: 'g', command: { action: 'resize', side: 'left', offset: 1 }, brief: 'left edge on', description: 'move the left edge of the highlighted rectangle to the next mark of the selected ruler, which it then lies on; it cannot reach the right edge' },
+    { key: 'h', command: { action: 'resize', side: 'right', offset: -1 }, brief: 'right edge back', description: 'move the right edge of the highlighted rectangle to the previous mark of the selected ruler, which it then lies on; it cannot reach the left edge' },
+    { key: 'l', command: { action: 'resize', side: 'right', offset: 1 }, brief: 'right edge on', description: 'move the right edge of the highlighted rectangle to the next mark of the selected ruler, which it then lies on' },
   ],
-  lane: listBindings('lane', { key: 'n', command: { action: 'create' }, description: 'create a new lane at the bottom' }),
+  lane: listBindings('lane', { key: 'n', command: { action: 'create' }, brief: 'new lane at the bottom', description: 'create a new lane at the bottom' }),
   ruler: listBindings('ruler', {
     key: 'n',
-    command: { action: 'derive' },
+    command: { action: 'derive' }, brief: 'derive a ruler',
     description: 'derive a new ruler from the selected one (or the main ruler) and edit its m:n ratio',
   }),
   border: [
-    { key: 's', command: { action: 'border', side: 'left', offset: -1 }, description: 'move the left border to the previous mark of the selected ruler' },
-    { key: 'g', command: { action: 'border', side: 'left', offset: 1 }, description: 'move the left border to the next mark of the selected ruler' },
-    { key: 'h', command: { action: 'border', side: 'right', offset: -1 }, description: 'move the right border to the previous mark of the selected ruler' },
-    { key: 'l', command: { action: 'border', side: 'right', offset: 1 }, description: 'move the right border to the next mark of the selected ruler' },
-    { key: 'r', command: { action: 'hide' }, description: 'hide the borders' },
+    { key: 's', command: { action: 'border', side: 'left', offset: -1 }, brief: 'left border back', description: 'move the left border to the previous mark of the selected ruler' },
+    { key: 'g', command: { action: 'border', side: 'left', offset: 1 }, brief: 'left border on', description: 'move the left border to the next mark of the selected ruler' },
+    { key: 'h', command: { action: 'border', side: 'right', offset: -1 }, brief: 'right border back', description: 'move the right border to the previous mark of the selected ruler' },
+    { key: 'l', command: { action: 'border', side: 'right', offset: 1 }, brief: 'right border on', description: 'move the right border to the next mark of the selected ruler' },
+    { key: 'r', command: { action: 'hide' }, brief: 'hide the borders', description: 'hide the borders' },
   ],
   transport: [
     {
       key: 'p',
-      command: { action: 'play' },
+      command: { action: 'play' }, brief: 'play',
       description: 'start playback at the playhead; it ends at the right border, or after the last rectangle',
     },
     {
       key: 's',
-      command: { action: 'stop' },
+      command: { action: 'stop' }, brief: 'stop',
       description: 'stop playback; the playhead stays where it stopped until transport mode is left',
     },
     {
       key: 'r',
-      command: { action: 'reset' },
+      command: { action: 'reset' }, brief: 'playhead to the start',
       description: 'put the playhead back at the start: the left border, or mark 1 of the main ruler',
     },
-    { key: 'l', command: { action: 'loop' }, description: 'turn Loop on or off: at the end, playback starts again at the start' },
+    { key: 'l', command: { action: 'loop' }, brief: 'loop on or off', description: 'turn Loop on or off: at the end, playback starts again at the start' },
   ],
   sheet: [
     {
       key: 'c',
-      command: { action: 'copySheet' },
+      command: { action: 'copySheet' }, brief: 'copy the worksheet',
       description: 'copy the worksheet, with its sub-rulers, rectangles, segment lines, view and borders, and go to the copy, which comes after it',
     },
-    { key: 'n', command: { action: 'newSheet' }, description: 'create a new empty worksheet after this one, with only the main ruler, and go to it' },
-    { key: 's', command: { action: 'sheetName' }, description: 'go to the Sheet field to rename the worksheet; Enter or Esc leaves it' },
+    { key: 'n', command: { action: 'newSheet' }, brief: 'new worksheet', description: 'create a new empty worksheet after this one, with only the main ruler, and go to it' },
+    { key: 's', command: { action: 'sheetName' }, brief: 'rename the worksheet', description: 'go to the Sheet field to rename the worksheet; Enter or Esc leaves it' },
     {
       key: 'g',
-      command: { action: 'goSheet' },
+      command: { action: 'goSheet' }, brief: 'go to a worksheet',
       description: 'show the list of worksheets: j and k move the selection, Enter goes to the selected worksheet, Esc closes the list',
     },
-    { key: 'd', command: { action: 'deleteSheet' }, description: 'delete the worksheet; z brings it back. The last one cannot be deleted' },
+    { key: 'd', command: { action: 'deleteSheet' }, brief: 'delete the worksheet', description: 'delete the worksheet; z brings it back. The last one cannot be deleted' },
   ],
 };
 
 /** The rectangle keys, handled by the rulers themselves; they only work in depeche mode. */
 const RECTANGLE_KEYS: KeyHelp[] = [
-  { keys: 'Arrow keys', description: 'move the highlight between rectangles' },
-  { keys: 'd', description: 'delete the highlighted rectangle' },
-  { keys: 'r', description: 'recreate the rulers the edges of the highlighted rectangle lie on, and select the ruler of its left edge' },
+  { keys: 'Arrow keys', brief: 'move the highlight', description: 'move the highlight between rectangles' },
+  { keys: 'd', brief: 'delete the rectangle', description: 'delete the highlighted rectangle' },
+  { keys: 'r', brief: 'recreate its rulers', description: 'recreate the rulers the edges of the highlighted rectangle lie on, and select the ruler of its left edge' },
 ];
 
 /** Keys a mode reads that aren't commands. */
 const OTHER_KEYS: Partial<Record<Mode, KeyHelp[]>> = {
   border: [
     {
-      keys: 'm b',
+      keys: 'm b', brief: 'show the borders',
       description:
         'if the borders are hidden, puts the left one on the leftmost mark in view and the right one on the mark nearest the middle of the selected ruler. A border stays where it is when another ruler is selected, or a ruler is changed or removed; from between two marks of the selected ruler, its first step goes to the neighbouring mark',
     },
   ],
   next: [
     {
-      keys: 'm n',
+      keys: 'm n', brief: 'show the green line',
       description:
         'shows a thin green line at the right end of the highlighted rectangle in place of its highlight; needs a highlighted rectangle. Clicking a rectangle moves the line to its right end',
     },
     {
-      keys: '0–9',
+      keys: '0–9', brief: 'type a length',
       description:
         'type the length of what comes next, in intervals of the selected ruler (one is needed). The paste cursor shows it from the green line to that many marks of the selected ruler on, so it always ends on a mark; if the line is between marks, the first interval is the part up to the next mark. It is green where the place is free, red over a rectangle, where r and p do nothing',
     },
   ],
   pattern: [
     {
-      keys: 'm p',
+      keys: 'm p', brief: 'show the select cursor',
       description:
         'shows the select cursor: the lane it is on is shaded and the rectangle it is on outlined like the highlight; it starts on the highlighted rectangle. Only rectangles wholly between the borders of border mode can be chosen, the others are faded; without borders, all rectangles can. Chosen rectangles are purple. They stay chosen when pattern mode is left and entered again, as long as they are still between the borders. Clicking a rectangle moves the cursor there. Leaving pattern mode hides the paste cursor',
     },
   ],
   content: [
-    { keys: 'h l j k', description: 'if no rectangle is highlighted, highlight the one in view nearest the middle of the view' },
-    { keys: 'Enter', description: 'in the Pitch, Chord, X-SAMPA or Lyric field: take what was typed and leave the field; in the empty Pitch field, keep the pitch shown greyed out' },
-    { keys: 'Esc', description: 'in the Pitch, Chord, X-SAMPA or Lyric field: leave the field; a pitch being typed or a drum not yet confirmed is dropped' },
+    { keys: 'h l j k', brief: 'with no highlight: highlight in the middle', description: 'if no rectangle is highlighted, highlight the one in view nearest the middle of the view' },
+    { keys: 'Enter', brief: 'take the field', description: 'in the Pitch, Chord, X-SAMPA or Lyric field: take what was typed and leave the field; in the empty Pitch field, keep the pitch shown greyed out' },
+    { keys: 'Esc', brief: 'leave the field', description: 'in the Pitch, Chord, X-SAMPA or Lyric field: leave the field; a pitch being typed or a drum not yet confirmed is dropped' },
   ],
   depeche: [
-    { keys: 'h l j k', description: 'if no rectangle is highlighted, highlight the one in view nearest the middle of the view' },
+    { keys: 'h l j k', brief: 'with no highlight: highlight in the middle', description: 'if no rectangle is highlighted, highlight the one in view nearest the middle of the view' },
     {
-      keys: 'h l j k',
+      keys: 'h l j k', brief: 'move the paste cursor',
       description:
         'while the paste cursor is shown: move it to its previous or next place (see p), or to the lane below or above. It shows where the copy goes in the current placement, green where the place is free and red over a rectangle',
     },
     ...RECTANGLE_KEYS,
-    { keys: 'Enter', description: 'in the Mark field: scroll to the mark and leave the field' },
-    { keys: 'Esc', description: 'in the Mark field: leave the field' },
+    { keys: 'Enter', brief: 'scroll to the mark', description: 'in the Mark field: scroll to the mark and leave the field' },
+    { keys: 'Esc', brief: 'leave the Mark field', description: 'in the Mark field: leave the field' },
   ],
 };
 
@@ -463,7 +486,7 @@ export const MODE_COMMANDS: Record<Mode, Record<string, Command>> = Object.fromE
 /** All keys a mode reads, for the help overlay. */
 export function modeHelp(mode: Mode): KeyHelp[] {
   return [
-    ...bindingsOf(mode).filter((b) => !b.unlisted).map((b) => ({ keys: b.key, description: b.description })),
+    ...bindingsOf(mode).filter((b) => !b.unlisted).map((b) => ({ keys: b.key, description: b.description, brief: b.brief })),
     ...(OTHER_KEYS[mode] ?? []),
   ];
 }

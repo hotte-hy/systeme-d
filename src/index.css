@@ -455,6 +455,10 @@ ul.hint {
   margin: 0 0 8px;
 }
 
+.help-overlay a {
+  color: inherit;
+}
+
 .help-list {
   margin: 0;
 }

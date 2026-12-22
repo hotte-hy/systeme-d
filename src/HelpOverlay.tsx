@@ -7,6 +7,12 @@ export const HelpOverlay = forwardRef<HTMLDivElement>(function HelpOverlay(_prop
     <div ref={ref} className="help-overlay" role="dialog" aria-label="Keyboard shortcuts">
       <h1>Keyboard shortcuts</h1>
       <p>Type m and then a mode's key to switch to that mode.</p>
+      <p>
+        <a href={`${import.meta.env.BASE_URL}cheatsheet.html`} target="_blank" rel="noreferrer">
+          A printable cheat sheet of all keys
+        </a>{' '}
+        (opens in a new tab; the browser's Print makes a PDF of it).
+      </p>
       <dl className="help-list">
         {HELP_ORDER.map((mode) => (
           <div key={mode} className="help-row">
