@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addLane,
   blockAt,
+  blockNextToLine,
   blockSpan,
   centreMostBlock,
   isFree,
@@ -146,6 +147,20 @@ describe('lanes', () => {
     it('skips lanes without blocks', () => {
       expect(move(4, 'down')).toBe(6);
       expect(move(6, 'up')).toBe(4);
+    });
+
+    it('moves the green line to the right end of the block next to it', () => {
+      const line = (laneId: number, x: number, direction: 'left' | 'right' | 'up' | 'down') =>
+        blockNextToLine(blocks, laneIds, laneId, x, direction)?.id;
+      expect(line(7, 4, 'left')).toBe(1); // from the end of block 2
+      expect(line(7, 4, 'right')).toBe(3);
+      expect(line(7, 5, 'left')).toBe(2); // from a mark between blocks
+      expect(line(7, 4, 'down')).toBe(4);
+      expect(line(8, 9, 'down')).toBe(6); // skips the empty lane
+      expect(line(7, 1, 'left')).toBeUndefined();
+      expect(line(7, 7, 'right')).toBeUndefined();
+      expect(line(7, 4, 'up')).toBeUndefined();
+      expect(line(10, 2, 'down')).toBeUndefined();
     });
 
     it('stays where it is when there is no block in that direction', () => {

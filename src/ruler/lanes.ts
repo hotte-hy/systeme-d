@@ -206,6 +206,35 @@ export function neighbourBlock(
 }
 
 /**
+ * The block to move next mode's green line to from where it is, on lane `laneId` at world x: for left/right the
+ * block on that lane whose right end is the nearest before or after x; for up/down, on the nearest lane above/below
+ * that has blocks, the one whose right end is nearest x. Undefined when there is none. `laneIds` lists the lanes top
+ * to bottom.
+ */
+export function blockNextToLine(
+  blocks: Block[],
+  laneIds: number[],
+  laneId: number,
+  x: number,
+  direction: Direction,
+): Block | undefined {
+  if (direction === 'left' || direction === 'right') {
+    const onLane = blocks.filter((b) => b.laneId === laneId);
+    const candidates =
+      direction === 'left'
+        ? onLane.filter((b) => b.end < x).sort((a, b) => b.end - a.end)
+        : onLane.filter((b) => b.end > x).sort((a, b) => a.end - b.end);
+    return candidates[0];
+  }
+  const step = direction === 'up' ? -1 : 1;
+  for (let i = laneIds.indexOf(laneId) + step; i >= 0 && i < laneIds.length; i += step) {
+    const onLane = blocks.filter((b) => b.laneId === laneIds[i]);
+    if (onLane.length > 0) return onLane.reduce((best, b) => (Math.abs(b.end - x) < Math.abs(best.end - x) ? b : best));
+  }
+  return undefined;
+}
+
+/**
  * The edges of block `id` after moving one of them this many marks of the grid to the right (positive) or left.
  * From a position between two marks, the first step goes to the neighbouring mark. Undefined if the edge can't
  * move there: past the lane's left end, onto another block of the lane, or onto or past the other edge.

@@ -420,8 +420,13 @@ const BINDINGS: Record<Mode, Binding[]> = {
   ],
 };
 
-/** Keys handled by the rulers themselves in every mode but next mode and the overlay modes, for the "Everywhere" parts. */
+/** Keys handled by the rulers themselves in (almost) every mode, for the "Everywhere" parts of the help and cheat sheet. */
 export const EVERYWHERE_KEYS: KeyHelp[] = [
+  {
+    keys: 'Arrow keys', brief: 'move the highlight',
+    description:
+      'move the highlight to the rectangle on the left or right, or to the nearest one on the next lane below or above that has rectangles; with nothing highlighted, highlight the one in view nearest the middle of the view. In next mode they move the green line to the right end of the rectangle next to it, in pattern mode the select cursor to the neighbouring rectangle that can be chosen. Not in a text field or while a box is over the work',
+  },
   {
     keys: 'Del', brief: 'delete the rectangle (not in next mode)',
     description: 'delete the highlighted rectangle, in every mode but next mode; z brings it back. It does nothing in a text field or while a box is over the work',
@@ -430,7 +435,6 @@ export const EVERYWHERE_KEYS: KeyHelp[] = [
 
 /** The rectangle keys, handled by the rulers themselves; they only work in depeche mode. */
 const RECTANGLE_KEYS: KeyHelp[] = [
-  { keys: 'Arrow keys', brief: 'move the highlight', description: 'move the highlight between rectangles' },
   { keys: 'd', brief: 'delete the rectangle', description: 'delete the highlighted rectangle' },
   { keys: 'r', brief: 'recreate its rulers', description: 'recreate the rulers the edges of the highlighted rectangle lie on, and select the ruler of its left edge' },
 ];

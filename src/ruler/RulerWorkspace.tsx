@@ -24,6 +24,7 @@ import {
 import { Synth, type Sound } from '../sound';
 import {
   addLane,
+  blockNextToLine,
   neighbourBlock,
   centreMostBlock,
   isFree,
@@ -1406,20 +1407,26 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     if (command.action === 'highlight') moveHighlight(command.direction);
   };
 
+  /** Of these blocks, the one in view nearest the middle of the view; undefined if none is in view. */
+  const middleBlock = (blocks: Block[]) => {
+    const { laneRows, gutter } = layoutRef.current;
+    return centreMostBlock(
+      blocks,
+      laneRows.map(({ lane, top }) => ({ laneId: lane.id, top, height: LANE_HEIGHT_PX })),
+      (x) => toScreen(viewRef.current, x),
+      Math.max(0, sizeRef.current.width - gutter - RIGHT_GUTTER_PX),
+      sizeRef.current.height,
+    );
+  };
+
   /**
    * Moves the highlight to the neighbouring rectangle in the direction, on the same lane or the next lane with
    * rectangles; with nothing highlighted, highlights the rectangle in view nearest the middle.
    */
   const moveHighlight = (direction: Direction) => {
-    const { blocks, laneRows, highlightedId, gutter } = layoutRef.current;
+    const { blocks, laneRows, highlightedId } = layoutRef.current;
     if (highlightedId === null) {
-      const block = centreMostBlock(
-        blocks,
-        laneRows.map(({ lane, top }) => ({ laneId: lane.id, top, height: LANE_HEIGHT_PX })),
-        (x) => toScreen(viewRef.current, x),
-        Math.max(0, sizeRef.current.width - gutter - RIGHT_GUTTER_PX),
-        sizeRef.current.height,
-      );
+      const block = middleBlock(blocks);
       if (block) setHighlightedId(block.id);
       return;
     }
@@ -1780,9 +1787,43 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     setRulers(selectRuler(merged.rulers, merged.id));
   }, []);
 
-  // Arrow keys move the highlight between blocks, D deletes the highlighted one and R recreates its ruler, only in
-  // depeche mode and the user isn't typing in a text field. Del deletes the highlighted block in every mode but next
-  // mode, where the green line hides the highlight, and the overlay modes. Described in the help (modes.ts).
+  /**
+   * The arrow keys, in every mode but the overlay modes: they move the highlight to the neighbouring rectangle, or
+   * with nothing highlighted, highlight the one in view nearest the middle. In next mode the green line goes to the
+   * right end of the rectangle next to it (and the highlight with it); in pattern mode the select cursor goes to the
+   * neighbouring rectangle that can be chosen.
+   */
+  const arrowKey = (direction: Direction) => {
+    const mode = modeRef.current;
+    const { blocks, laneRows, highlightedId } = layoutRef.current;
+    const laneIds = laneRows.map((row) => row.lane.id);
+    if (mode === 'next') {
+      if (nextRef.current?.editing) return;
+      const line = nextLine();
+      const block = line ? blockNextToLine(blocks, laneIds, line.laneId, line.x, direction) : middleBlock(blocks);
+      if (!block) return;
+      setHighlightedId(block.id);
+      startNext(block.id);
+      scrollIntoView(block.end);
+      return;
+    }
+    if (mode === 'pattern') {
+      const { candidates, cursor } = patternChoice();
+      const fromId = cursor?.blockId ?? (candidates.some((b) => b.id === highlightedId) ? highlightedId : null);
+      const block = fromId != null ? neighbourBlock(candidates, laneIds, fromId, direction) : middleBlock(candidates);
+      if (block) placePatternCursor(cursorOn(block));
+      return;
+    }
+    moveHighlight(direction);
+  };
+  // The key listener below is set up once; this keeps it calling the arrowKey of the latest render.
+  const arrowKeyRef = useRef(arrowKey);
+  arrowKeyRef.current = arrowKey;
+
+  // D deletes the highlighted block and R recreates its ruler, only in depeche mode and when the user isn't typing in
+  // a text field. Del deletes the highlighted block in every mode but next mode, where the green line hides the
+  // highlight, and the overlay modes; the arrow keys work in every mode but the overlay modes (see arrowKey).
+  // Described in the help (modes.ts).
   useEffect(() => {
     const directions: Record<string, Direction> = {
       ArrowLeft: 'left',
@@ -1791,7 +1832,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       ArrowDown: 'down',
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      const { blocks, laneRows, highlightedId } = layoutRef.current;
+      const { highlightedId } = layoutRef.current;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if ((e.target as Element).closest?.('input, textarea, select')) return;
       if (e.key === 'Delete') {
@@ -1799,6 +1840,13 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
         e.preventDefault();
         if (highlightedId === null) showWarning(NOTHING_HIGHLIGHTED);
         else deleteHighlightedBlock();
+        return;
+      }
+      const direction = directions[e.key];
+      if (direction) {
+        if (isOverlayMode(modeRef.current)) return;
+        e.preventDefault();
+        arrowKeyRef.current(direction);
         return;
       }
       if (modeRef.current !== 'depeche') return;
@@ -1814,14 +1862,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
         recreateHighlightedRuler();
-        return;
       }
-      const direction = directions[e.key];
-      if (!direction) return;
-      e.preventDefault();
-      const laneIds = laneRows.map((row) => row.lane.id);
-      const next = neighbourBlock(blocks, laneIds, highlightedId, direction);
-      if (next) setHighlightedId(next.id);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
