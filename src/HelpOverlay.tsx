@@ -1,5 +1,16 @@
 import { forwardRef } from 'react';
-import { HELP_ORDER, MODE_KEYS, MODE_LABELS, MODE_SUMMARIES, modeHelp } from './modes';
+import { EVERYWHERE_KEYS, HELP_ORDER, MODE_KEYS, MODE_LABELS, MODE_SUMMARIES, modeHelp, type KeyHelp } from './modes';
+
+const HelpList = ({ help }: { help: KeyHelp[] }) => (
+  <dl className="help-list">
+    {help.map(({ keys, description }) => (
+      <div key={keys} className="help-row">
+        <dt>{keys}:</dt>
+        <dd>{description}</dd>
+      </div>
+    ))}
+  </dl>
+);
 
 /** The overview of all keyboard shortcuts shown in help mode, made from the key descriptions in modes.ts. */
 export const HelpOverlay = forwardRef<HTMLDivElement>(function HelpOverlay(_props, ref) {
@@ -23,17 +34,14 @@ export const HelpOverlay = forwardRef<HTMLDivElement>(function HelpOverlay(_prop
           </div>
         ))}
       </dl>
+      <section>
+        <h2>Everywhere</h2>
+        <HelpList help={EVERYWHERE_KEYS} />
+      </section>
       {HELP_ORDER.map((mode) => (
         <section key={mode}>
           <h2>{MODE_LABELS[mode]} mode</h2>
-          <dl className="help-list">
-            {modeHelp(mode).map(({ keys, description }) => (
-              <div key={keys} className="help-row">
-                <dt>{keys}:</dt>
-                <dd>{description}</dd>
-              </div>
-            ))}
-          </dl>
+          <HelpList help={modeHelp(mode)} />
         </section>
       ))}
     </div>

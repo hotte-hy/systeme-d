@@ -4,7 +4,7 @@
  * PDF of it.
  */
 
-import { HELP_ORDER, isOverlayMode, MODE_BRIEFS, MODE_KEYS, MODE_LABELS, modeHelp, type KeyHelp, type Mode } from './modes';
+import { EVERYWHERE_KEYS, HELP_ORDER, isOverlayMode, MODE_BRIEFS, MODE_KEYS, MODE_LABELS, modeHelp, type KeyHelp, type Mode } from './modes';
 
 const escapeHtml = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -33,6 +33,7 @@ const everywhere = () =>
     ...HELP_ORDER.map((mode) => ({ keys: MODE_KEYS[mode], description: '', brief: `${MODE_LABELS[mode]}: ${MODE_BRIEFS[mode]}` })),
     { keys: 'z', description: '', brief: 'undo (Ctrl+Z outside text fields)' },
     { keys: 'y', description: '', brief: 'redo (Ctrl+Y outside text fields)' },
+    ...EVERYWHERE_KEYS,
   ]);
 
 /** The overlay modes have the same keys, so they share one box. */

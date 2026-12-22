@@ -5,8 +5,9 @@
  * "m s" the sheet mode, "m a" the about mode, "m y" the why mode, "m w" the what mode.
  *
  * The keys of each mode are described here, next to what they do, and the help overlay is made from these
- * descriptions; the cheat sheet (cheatsheet.ts) is made from the short texts ("brief") and MODE_BRIEFS. Keep both
- * in step with the code when keys change.
+ * descriptions; the cheat sheet (cheatsheet.ts) is made from the short texts ("brief") and MODE_BRIEFS. Keys that
+ * work in (almost) every mode and aren't mode commands are in EVERYWHERE_KEYS. Keep all of them in step with the code
+ * when keys change.
  */
 
 import { DRUMS, type Drum } from './drums';
@@ -418,6 +419,14 @@ const BINDINGS: Record<Mode, Binding[]> = {
     { key: 'd', command: { action: 'deleteSheet' }, brief: 'delete the worksheet', description: 'delete the worksheet; z brings it back. The last one cannot be deleted' },
   ],
 };
+
+/** Keys handled by the rulers themselves in every mode but next mode and the overlay modes, for the "Everywhere" parts. */
+export const EVERYWHERE_KEYS: KeyHelp[] = [
+  {
+    keys: 'Del', brief: 'delete the rectangle (not in next mode)',
+    description: 'delete the highlighted rectangle, in every mode but next mode; z brings it back. It does nothing in a text field or while a box is over the work',
+  },
+];
 
 /** The rectangle keys, handled by the rulers themselves; they only work in depeche mode. */
 const RECTANGLE_KEYS: KeyHelp[] = [

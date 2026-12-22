@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HELP_ORDER, isOverlayMode, MODE_BRIEFS, MODE_COMMANDS, MODE_KEYS, MODES, modeHelp, readModeKey } from '../modes';
+import { EVERYWHERE_KEYS, HELP_ORDER, isOverlayMode, MODE_BRIEFS, MODE_COMMANDS, MODE_KEYS, MODES, modeHelp, readModeKey } from '../modes';
 
 describe('mode commands', () => {
   it('reads "m" and then the mode key', () => {
@@ -224,6 +224,10 @@ describe('cheat sheet texts', () => {
     for (const mode of MODES) {
       expect(MODE_BRIEFS[mode].length, mode).toBeGreaterThan(0);
       for (const row of modeHelp(mode)) expect(row.brief.length, `${mode} ${row.keys}`).toBeGreaterThan(0);
+    }
+    for (const row of EVERYWHERE_KEYS) {
+      expect(row.brief.length, row.keys).toBeGreaterThan(0);
+      expect(row.description.length, row.keys).toBeGreaterThan(0);
     }
   });
 });

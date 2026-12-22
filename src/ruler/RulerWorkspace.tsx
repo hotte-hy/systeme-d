@@ -78,7 +78,7 @@ import {
   type Worksheet,
 } from './worksheets';
 import { moveRuler, neighbourRuler, removeRulerTree, rulerAfterRemoval } from './rulerTree';
-import type { Command, Mode } from '../modes';
+import { isOverlayMode, type Command, type Mode } from '../modes';
 import { moveBorder, placeBorders, type Borders } from './borders';
 import {
   copyPattern,
@@ -1780,8 +1780,9 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     setRulers(selectRuler(merged.rulers, merged.id));
   }, []);
 
-  // Arrow keys move the highlight between blocks, D deletes the highlighted one and R recreates its ruler,
-  // only in depeche mode and the user isn't typing in a text field. Described in the help (modes.ts).
+  // Arrow keys move the highlight between blocks, D deletes the highlighted one and R recreates its ruler, only in
+  // depeche mode and the user isn't typing in a text field. Del deletes the highlighted block in every mode but next
+  // mode, where the green line hides the highlight, and the overlay modes. Described in the help (modes.ts).
   useEffect(() => {
     const directions: Record<string, Direction> = {
       ArrowLeft: 'left',
@@ -1791,8 +1792,16 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     };
     const onKeyDown = (e: KeyboardEvent) => {
       const { blocks, laneRows, highlightedId } = layoutRef.current;
-      if (modeRef.current !== 'depeche' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if ((e.target as Element).closest?.('input, textarea, select')) return;
+      if (e.key === 'Delete') {
+        if (modeRef.current === 'next' || isOverlayMode(modeRef.current)) return;
+        e.preventDefault();
+        if (highlightedId === null) showWarning(NOTHING_HIGHLIGHTED);
+        else deleteHighlightedBlock();
+        return;
+      }
+      if (modeRef.current !== 'depeche') return;
       if (highlightedId === null) {
         if ('dDrR'.includes(e.key) && e.key.length === 1) showWarning(NOTHING_HIGHLIGHTED);
         return;

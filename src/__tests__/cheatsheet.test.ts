@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cheatsheetHtml } from '../cheatsheet';
-import { MODE_BRIEFS, MODE_KEYS, MODE_LABELS, MODES, modeHelp } from '../modes';
+import { EVERYWHERE_KEYS, MODE_BRIEFS, MODE_KEYS, MODE_LABELS, MODES, modeHelp } from '../modes';
 
 const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -19,6 +19,11 @@ describe('cheat sheet', () => {
       expect(page).toContain(escaped(MODE_BRIEFS[mode]));
       for (const row of modeHelp(mode)) expect(page).toContain(escaped(row.brief));
     }
+  });
+
+  it('has the keys that work everywhere', () => {
+    expect(page).toContain('<kbd>Del</kbd>');
+    for (const row of EVERYWHERE_KEYS) expect(page).toContain(escaped(row.brief));
   });
 
   it('escapes the texts', () => {
