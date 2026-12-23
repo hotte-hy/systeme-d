@@ -165,7 +165,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   const keysTakenRef = useRef(keysTaken);
   keysTakenRef.current = keysTaken;
   /** The explanation of the element under the mouse pointer, shown in the help window. */
-  const { help: hoverHelp, warning } = useHoverHelp();
+  const { info: rectangleInfo, help: hoverHelp, warning } = useHoverHelp();
   const [text, setText] = useState('');
   const [invalid, setInvalid] = useState(false);
   const markInputRef = useRef<HTMLInputElement>(null);
@@ -921,10 +921,15 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
           }}
         />
       </div>
-      {/* The help window: a warning, shown inverted; else the explanation of the element under the mouse pointer; else
-          how to find help. */}
-      <aside className={warning !== undefined ? 'toolbar-help warning' : 'toolbar-help'} aria-live="polite">
-        {warning !== undefined ? (
+      {/* The help window: information about the rectangle under the mouse pointer; else a warning, shown inverted; else
+          the explanation of the element under the mouse pointer; else how to find help. */}
+      <aside
+        className={rectangleInfo === undefined && warning !== undefined ? 'toolbar-help warning' : 'toolbar-help'}
+        aria-live="polite"
+      >
+        {rectangleInfo !== undefined ? (
+          <p className="hint rectangle-info">{rectangleInfo}</p>
+        ) : warning !== undefined ? (
           <p className="hint">{warning}</p>
         ) : hoverHelp !== undefined ? (
           <p className="hint">{hoverHelp}</p>
@@ -948,6 +953,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
               <li>Ctrl + wheel, or pinch on a trackpad, zooms at the mouse pointer.</li>
               <li>Ctrl + drag on a sub-ruler moves it, with the rulers derived from it, against its parent.</li>
               <li>Shift + drag on a rectangle moves it along its lane, if the paste cursor shown is green when the button is released.</li>
+              <li>With the mouse pointer on a rectangle, this window shows its ruler, length, pitch, chord, X-SAMPA and lyric.</li>
               <li>Ctrl + click on a rectangle chooses it for a pattern, or unchooses it, and switches to pattern mode.</li>
               <li>Shift + wheel, or a sideways trackpad swipe, moves along the rulers even over a rectangle, without changing its pitch.</li>
               <li>Ctrl + Z undoes the last change to the project, Ctrl + Y redoes it (z and y without Ctrl do the same).</li>

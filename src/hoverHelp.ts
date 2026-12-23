@@ -18,6 +18,15 @@ export function helpAt(target: EventTarget | null): string | undefined {
 }
 
 const warningListeners = new Set<(text: string) => void>();
+const infoListeners = new Set<(text: string | undefined) => void>();
+
+/**
+ * Shows information about the rectangle under the mouse pointer in the help window, over whatever it shows otherwise;
+ * undefined takes it away again, so that what it covered shows again.
+ */
+export function showRectangleInfo(text: string | undefined): void {
+  for (const listener of infoListeners) listener(text);
+}
 
 /**
  * Shows a warning in the help window, e.g. why an action was refused. It stays until the mouse pointer moves onto
@@ -28,10 +37,12 @@ export function showWarning(text: string): void {
 }
 
 /**
- * What the help window shows: the latest warning while it lasts (see showWarning), and the explanation of what the
- * mouse pointer is over, anywhere in the window (undefined where there is none).
+ * What the help window shows: the information about the rectangle under the mouse pointer (see showRectangleInfo),
+ * the latest warning while it lasts (see showWarning), and the explanation of what the mouse pointer is over, anywhere
+ * in the window (undefined where there is none).
  */
-export function useHoverHelp(): { help: string | undefined; warning: string | undefined } {
+export function useHoverHelp(): { info: string | undefined; help: string | undefined; warning: string | undefined } {
+  const [info, setInfo] = useState<string | undefined>(undefined);
   const [help, setHelp] = useState<string | undefined>(undefined);
   const [warning, setWarning] = useState<string | undefined>(undefined);
   /** The element with an explanation the pointer is over. */
@@ -61,13 +72,15 @@ export function useHoverHelp(): { help: string | undefined; warning: string | un
       setHelp(undefined);
     };
     warningListeners.add(onWarning);
+    infoListeners.add(setInfo);
     window.addEventListener('mouseover', onOver);
     window.addEventListener('mouseout', onOut);
     return () => {
       warningListeners.delete(onWarning);
+      infoListeners.delete(setInfo);
       window.removeEventListener('mouseover', onOver);
       window.removeEventListener('mouseout', onOut);
     };
   }, []);
-  return { help, warning };
+  return { info, help, warning };
 }

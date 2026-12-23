@@ -451,6 +451,11 @@ export const EVERYWHERE_KEYS: KeyHelp[] = [
     description:
       "choose the clicked rectangle for a pattern, or unchoose it if it is chosen, as d does in pattern mode; from another mode it switches to pattern mode first. The select cursor goes onto it, so it is highlighted, also after the last chosen one is unchosen. Only rectangles wholly between the borders can be chosen. Cmd+click on a Mac",
   },
+  {
+    keys: 'Mouse over', brief: 'rectangle info',
+    description:
+      'with the mouse pointer on a rectangle, the help window shows its ruler as m:n against the main ruler with its offset from mark 1 (for each edge if they are on different rulers), its length in main-ruler intervals, and its pitch, chord, X-SAMPA and lyric; "–" for an empty field. When the pointer leaves the rectangle, the help window shows what it showed before',
+  },
 ];
 
 /** The rectangle keys, handled by the rulers themselves; they only work in depeche mode. */

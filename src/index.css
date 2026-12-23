@@ -265,6 +265,11 @@ input.ratio-label:focus {
   border-color: var(--help-text);
 }
 
+/* The rectangle under the mouse pointer, one field a line. */
+.toolbar-help .rectangle-info {
+  white-space: pre-line;
+}
+
 .toolbar-help.warning .hint {
   color: var(--bg);
   white-space: pre-line;

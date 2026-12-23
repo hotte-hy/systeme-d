@@ -1,5 +1,5 @@
 import { forwardRef, Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { showWarning } from '../hoverHelp';
+import { showRectangleInfo, showWarning } from '../hoverHelp';
 import { chainGrid, chainOf, findChain, mergeChain, pruneChains, type PooledChain, type RulerChain } from './chains';
 import { drawBlock, drawLane, drawMainRuler, drawSubRuler } from './drawRuler';
 import { record, redo, settle, startHistory, undo, type History, type Step } from '../history';
@@ -42,6 +42,7 @@ import {
   changeLaneVolume,
   moveLane,
   neighbourLane,
+  blockAt,
   type Block,
   type BlockContent,
   type Direction,
@@ -112,6 +113,7 @@ import {
 } from './pattern';
 import { VolumeLabel } from './VolumeLabel';
 import { addSubRuler, isBinaryRuler, MAIN_RULER_ID, orderRulers, selectRuler, setRatio, shiftRuler, withSelection } from './rulers';
+import { rectangleInfo } from './rectangleInfo';
 import { useBlockDrawing } from './useBlockDrawing';
 import { useBranchDrag } from './useBranchDrag';
 import { usePanZoom } from './usePanZoom';
@@ -706,7 +708,34 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     [stopAudition],
   );
 
+  /** Whether a mouse button is held over the workspace; the rectangle info is hidden meanwhile. */
+  const buttonsHeldRef = useRef(false);
+  /** The rectangle info last sent to the help window. */
+  const infoRef = useRef<string | undefined>(undefined);
+  /**
+   * Sends the help window the information about the rectangle under the mouse pointer, or undefined where there is
+   * none; only when it changed. Called on each redraw, so it follows changes of the rectangle and of the view.
+   */
+  const updateRectangleInfo = useCallback(() => {
+    const pointer = pointerRef.current;
+    const { gutter, laneRows, blocks } = layoutRef.current;
+    let info: string | undefined;
+    if (pointer && !buttonsHeldRef.current && pointer.x >= gutter && pointer.x <= sizeRef.current.width - RIGHT_GUTTER_PX) {
+      const laneRow = laneRows.find(({ top }) => pointer.y >= top && pointer.y < top + LANE_HEIGHT_PX);
+      const block = laneRow && blockAt(blocks, laneRow.lane.id, toWorld(viewRef.current, pointer.x - gutter));
+      const chainOfId = (id: number) => chainsRef.current.find((entry) => entry.id === id)?.chain;
+      const startChain = block && chainOfId(block.startChainId);
+      const endChain = block && chainOfId(block.endChainId);
+      if (block && startChain && endChain) info = rectangleInfo(block, startChain, endChain, laneRow.lane);
+    }
+    if (info === infoRef.current) return;
+    infoRef.current = info;
+    showRectangleInfo(info);
+  }, []);
+  useEffect(() => () => showRectangleInfo(undefined), []);
+
   const draw = useCallback(() => {
+    updateRectangleInfo();
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
@@ -1011,7 +1040,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       ctx.setLineDash([]);
     }
     ctx.restore();
-  }, []);
+  }, [updateRectangleInfo]);
 
   // Coalesces all input events of one frame into a single redraw.
   const requestDraw = useCallback(() => {
@@ -2095,20 +2124,31 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       const { tempoRow } = layoutRef.current;
       const y = pointerRef.current.y;
       container.classList.toggle('tempo-speeds', tempoRow !== null && y >= tempoRow.top && y < tempoRow.top + LANE_HEIGHT_PX);
+      buttonsHeldRef.current = e.buttons !== 0;
       if (wasInSegments || inSegments) requestDraw();
+      else updateRectangleInfo();
     };
     const onLeave = () => {
       pointerRef.current = null;
       container.classList.remove('segmenting', 'tempo-speeds');
       requestDraw();
     };
+    // Pressing or releasing a button hides or shows the rectangle info, also when it doesn't move the pointer.
+    const onButtons = (e: PointerEvent) => {
+      buttonsHeldRef.current = e.buttons !== 0;
+      updateRectangleInfo();
+    };
     container.addEventListener('pointermove', onMove);
     container.addEventListener('pointerleave', onLeave);
+    window.addEventListener('pointerdown', onButtons, true);
+    window.addEventListener('pointerup', onButtons, true);
     return () => {
       container.removeEventListener('pointermove', onMove);
       container.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('pointerdown', onButtons, true);
+      window.removeEventListener('pointerup', onButtons, true);
     };
-  }, [requestDraw]);
+  }, [requestDraw, updateRectangleInfo]);
 
   // A paste cursor shown when the placement changes moves to a place of the new placement.
   useEffect(() => {
