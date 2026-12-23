@@ -302,7 +302,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
       command: { action: 'choose', scope: 'lane' }, brief: 'choose the lane between the borders',
       description: "choose all rectangles between the borders on the cursor's lane; if all of them are chosen already, unchoose them",
     },
-    { key: 'd', command: { action: 'choose', scope: 'one' }, brief: 'choose the rectangle', description: 'choose the rectangle under the select cursor, or unchoose it if it is chosen' },
+    { key: 'd', command: { action: 'choose', scope: 'one' }, brief: 'choose the rectangle', description: 'choose the rectangle under the select cursor, or unchoose it if it is chosen. Ctrl+click on a rectangle does the same, also from other modes' },
     {
       key: 'c',
       command: { action: 'copy' }, brief: 'copy the chosen',
@@ -430,6 +430,11 @@ export const EVERYWHERE_KEYS: KeyHelp[] = [
   {
     keys: 'Del', brief: 'delete the rectangle (not in next mode)',
     description: 'delete the highlighted rectangle, in every mode but next mode; z brings it back. It does nothing in a text field or while a box is over the work',
+  },
+  {
+    keys: 'Ctrl+click', brief: 'choose the rectangle (pattern mode)',
+    description:
+      "choose the clicked rectangle for a pattern, or unchoose it if it is chosen, as d does in pattern mode; from another mode it switches to pattern mode first. The select cursor goes onto it, so it is highlighted, also after the last chosen one is unchosen. Only rectangles wholly between the borders can be chosen. Cmd+click on a Mac",
   },
 ];
 

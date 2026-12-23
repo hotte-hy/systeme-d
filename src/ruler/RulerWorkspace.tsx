@@ -209,6 +209,8 @@ interface RulerWorkspaceProps {
   onWorksheetsChange?: (worksheets: WorksheetEntry[], currentId: number) => void;
   /** Called when undo or redo changes the project's BPM. */
   onBpmChange?: (bpm: number) => void;
+  /** Asks for another mode, e.g. pattern mode for Ctrl+click; the mode is left and entered before it returns. */
+  onModeRequest?: (mode: Mode) => void;
 }
 
 /** A worksheet as listed: its id and name. */
@@ -331,6 +333,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     placement = 'exact',
     onWorksheetsChange,
     onBpmChange,
+    onModeRequest,
   },
   ref,
 ) {
@@ -1706,6 +1709,32 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     requestDraw();
   };
 
+  /**
+   * Ctrl+click on a block, in any mode: chooses it for a pattern as d does in pattern mode, or unchooses it, switching
+   * to pattern mode first; the select cursor goes onto it, which highlights it. A block outside the borders can't be
+   * chosen: it is only highlighted, with a warning.
+   */
+  const chooseClicked = (id: number) => {
+    if (!patternChoice().candidates.some((b) => b.id === id)) {
+      setHighlightedId(id);
+      showWarning("This rectangle can't be chosen: only rectangles wholly between the borders can. Move the borders in border mode.");
+      return;
+    }
+    if (modeRef.current !== 'pattern') {
+      onModeRequest?.('pattern');
+      modeRef.current = 'pattern';
+    }
+    const { candidates } = patternChoice();
+    const block = candidates.find((b) => b.id === id);
+    if (!block) return;
+    placePatternCursor(cursorOn(block));
+    // Rectangles chosen before that can't be chosen now are let go, as with d.
+    const state = patternRef.current;
+    const current = new Set(candidates.filter((b) => state.selection.has(b.id)).map((b) => b.id));
+    state.selection = toggleGroup(current, [id]);
+    requestDraw();
+  };
+
   /** Moves an edge of the highlighted block along the marks of the selected ruler, onto which it then belongs. */
   const extensionCommand = (command: Command) => {
     const { blocks, highlightedId } = layoutRef.current;
@@ -2019,6 +2048,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
         if (block) placePatternCursor(cursorOn(block));
       }
     },
+    onChoose: chooseClicked,
     onPressStart: (id) => startAudition(id, 'press'),
     onPressEnd: endPress,
     onWheelOver: (id) => startAudition(id, 'wheel'),

@@ -24,6 +24,7 @@ describe('cheat sheet', () => {
   it('has the keys that work everywhere', () => {
     expect(page).toContain('<kbd>Del</kbd>');
     expect(page).toContain('<kbd>Arrow keys</kbd>');
+    expect(page).toContain('<kbd>Ctrl+click</kbd>');
     for (const row of EVERYWHERE_KEYS) expect(page).toContain(escaped(row.brief));
   });
 

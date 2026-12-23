@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { DRUMS, drumFor, type Drum } from './drums';
 import { DEFAULT_MODE, isMode, isOverlayMode, MODE_COMMANDS, type Command, MODE_KEYS, MODE_LABELS, MODES, readModeKey, type Mode } from './modes';
 import { isKey, MAJOR_KEYS, MINOR_KEYS, type Key } from './keys';
@@ -106,8 +106,13 @@ export function parseMark(text: string): number | null {
   return Number.isSafeInteger(mark) && mark >= FIRST_MARK ? mark : null;
 }
 
+/** What the app can ask of the tool bar: changeMode sets a mode as m and a mode key do, e.g. for Ctrl+click. */
+export interface ToolbarHandle {
+  changeMode: (mode: Mode) => void;
+}
+
 /** Controls below the rulers. The bar itself has no visible frame, only its content. */
-export function Toolbar({
+export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar({
   onGoToMark,
   playing,
   onPlay,
@@ -155,7 +160,7 @@ export function Toolbar({
   onNewSheet,
   onCopySheet,
   keysTaken,
-}: ToolbarProps) {
+}, ref) {
   const sheetInputRef = useRef<HTMLInputElement>(null);
   const keysTakenRef = useRef(keysTaken);
   keysTakenRef.current = keysTaken;
@@ -340,6 +345,13 @@ export function Toolbar({
     modePendingRef.current = pending;
     setModePending(pending);
   };
+
+  useImperativeHandle(ref, () => ({
+    changeMode: (next: Mode) => {
+      setPending(false);
+      if (next !== modeRef.current) changeMode(next);
+    },
+  }));
 
   // "m" starts a mode command anywhere except in fields where letters are text; other keys are commands of the
   // mode (see MODE_COMMANDS).
@@ -935,6 +947,7 @@ export function Toolbar({
             <ul className="hint">
               <li>Ctrl + wheel, or pinch on a trackpad, zooms at the mouse pointer.</li>
               <li>Ctrl + drag on a sub-ruler moves it, with the rulers derived from it, against its parent.</li>
+              <li>Ctrl + click on a rectangle chooses it for a pattern, or unchooses it, and switches to pattern mode.</li>
               <li>Shift + wheel, or a sideways trackpad swipe, moves along the rulers even over a rectangle, without changing its pitch.</li>
               <li>Ctrl + Z undoes the last change to the project, Ctrl + Y redoes it (z and y without Ctrl do the same).</li>
             </ul>
@@ -943,4 +956,4 @@ export function Toolbar({
       </aside>
     </footer>
   );
-}
+});

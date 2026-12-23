@@ -15,6 +15,8 @@ interface BlockDrawingOptions {
   onResize: (id: number, span: { start: number; end: number }) => void;
   /** Called when an existing block is left-clicked or the wheel is rolled over it. */
   onHighlight: (id: number) => void;
+  /** Called when an existing block is left-clicked with Ctrl (or Cmd on a Mac) held. */
+  onChoose: (id: number) => void;
   /** Rolling the wheel over a block changes its pitch by this many semitones (positive = up). */
   onPitchStep: (id: number, semitones: number) => void;
   /** The left button went down on a block, and up again (or the press was cancelled). */
@@ -33,7 +35,7 @@ const WHEEL_LINE_PX = 100 / 3;
 
 /**
  * Left press in a lane creates a block over the interval of the selected ruler above the pointer;
- * dragging extends it interval by interval. Left click on a block highlights it.
+ * dragging extends it interval by interval. Left click on a block highlights it; with Ctrl or Cmd it chooses it.
  * Rolling the wheel over a block highlights it and moves its pitch up or down.
  */
 export function useBlockDrawing(targetRef: RefObject<HTMLElement>, options: BlockDrawingOptions): void {
@@ -63,9 +65,19 @@ export function useBlockDrawing(targetRef: RefObject<HTMLElement>, options: Bloc
 
     // Registered in the capture phase so that a press in a lane doesn't also start panning.
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0 || e.ctrlKey || (e.target as Element).closest('input, button')) return;
-      const { laneAt, selectedGrid, blocks, onCreate, onHighlight, onPressStart } = optionsRef.current;
+      if (e.button !== 0 || (e.target as Element).closest('input, button')) return;
+      const { laneAt, selectedGrid, blocks, onCreate, onHighlight, onChoose, onPressStart } = optionsRef.current;
       const { x, y } = localPosition(e);
+      // Ctrl (or Cmd) + click on a block chooses it; elsewhere Ctrl presses are left to useBranchDrag.
+      if (e.ctrlKey || e.metaKey) {
+        const hit = laneAt(x, y);
+        const block = hit && blockAt(blocks(), hit.laneId, hit.worldX);
+        if (!block) return;
+        e.stopPropagation();
+        e.preventDefault();
+        onChoose(block.id);
+        return;
+      }
       const hit = laneAt(x, y);
       if (!hit) return;
       // A press on an existing block highlights it and lets it sound until the button is released.

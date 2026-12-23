@@ -29,7 +29,7 @@ import {
 import type { Placement } from './ruler/pattern';
 import { RulerWorkspace, type RulerWorkspaceHandle, type WorksheetEntry } from './ruler/RulerWorkspace';
 import { withSegments } from './ruler/worksheets';
-import { Toolbar } from './Toolbar';
+import { Toolbar, type ToolbarHandle } from './Toolbar';
 import { WorksheetPicker } from './WorksheetPicker';
 import { DEFAULT_MODE, type Command, type Mode } from './modes';
 
@@ -65,6 +65,7 @@ function currentSheet(state: WorkspaceState) {
 
 export function App() {
   const workspaceRef = useRef<RulerWorkspaceHandle>(null);
+  const toolbarRef = useRef<ToolbarHandle>(null);
   const [restored] = useState(loadAutosave);
   const [projectName, setProjectName] = useState(restored?.name ?? DEFAULT_PROJECT_NAME);
   const projectNameRef = useRef(projectName);
@@ -243,6 +244,7 @@ export function App() {
         onChange={scheduleAutosave}
         bpm={bpm}
         onBpmChange={setBpm}
+        onModeRequest={(next) => toolbarRef.current?.changeMode(next)}
         loop={loop}
         mode={mode}
         segmentation={segmentation}
@@ -268,6 +270,7 @@ export function App() {
         }}
       />
       <Toolbar
+        ref={toolbarRef}
         onGoToMark={(mark) => workspaceRef.current?.goToMark(mark)}
         playing={playing}
         onPlay={(mark) => workspaceRef.current?.play(mark)}
