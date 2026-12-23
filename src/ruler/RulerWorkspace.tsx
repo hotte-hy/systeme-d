@@ -1820,21 +1820,31 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   /** The command function of a mode with a paste cursor (depeche and pattern mode); undefined for other modes. */
   const pasteCommandOf = (mode: Mode) => (mode === 'depeche' ? depecheCommand : mode === 'pattern' ? patternCommand : undefined);
 
-  /** Moves an edge of the highlighted block along the marks of the selected ruler, onto which it then belongs. */
-  const extensionCommand = (command: Command) => {
-    const { blocks, highlightedId } = layoutRef.current;
+  /**
+   * Moves an edge of block id this many marks of the selected ruler, onto which it then belongs; a right edge that
+   * stops on the next block's left edge belongs to that edge's ruler instead (see resizeBlock).
+   */
+  const resizeEdge = (id: number, side: 'left' | 'right', steps: number) => {
+    const { blocks } = layoutRef.current;
     const row = selectedRulerRow();
-    if (command.action !== 'resize' || !row) return;
-    if (highlightedId === null) return showWarning(NOTHING_HIGHLIGHTED);
-    const block = blocks.find((b) => b.id === highlightedId);
-    const span = resizeBlock(blocks, highlightedId, row, command.side, command.offset);
     const chain = selectedChain();
-    if (block && !span) return showWarning('The edge cannot go there: the rectangle would overlap its neighbour or have no length.');
-    if (!block || !span || !chain) return;
-    // The moved edge now lies on a line of the selected ruler.
-    const chainId = poolChain(chain);
-    const edge = command.side === 'left' ? { startChainId: chainId } : { endChainId: chainId };
-    setBlocks((current) => current.map((b) => (b.id === highlightedId ? { ...b, ...span, ...edge } : b)));
+    const block = blocks.find((b) => b.id === id);
+    if (!row || !chain || !block) return;
+    const span = resizeBlock(blocks, id, row, side, steps);
+    if (!span) return showWarning('The edge cannot go there: the rectangle would overlap its neighbour or have no length.');
+    const { neighbourId, ...edges } = span;
+    const neighbour = neighbourId === undefined ? undefined : blocks.find((b) => b.id === neighbourId);
+    const chainId = neighbour ? neighbour.startChainId : poolChain(chain);
+    const edge = side === 'left' ? { startChainId: chainId } : { endChainId: chainId };
+    setBlocks((current) => current.map((b) => (b.id === id ? { ...b, ...edges, ...edge } : b)));
+  };
+
+  /** Moves an edge of the highlighted block along the marks of the selected ruler (see resizeEdge). */
+  const extensionCommand = (command: Command) => {
+    const { highlightedId } = layoutRef.current;
+    if (command.action !== 'resize' || !selectedRulerRow()) return;
+    if (highlightedId === null) return showWarning(NOTHING_HIGHLIGHTED);
+    resizeEdge(highlightedId, command.side, command.offset);
   };
 
   const rulerCommand = (command: Command) => {
@@ -2237,14 +2247,20 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     onPressStart: (id) => startAudition(id, 'press'),
     onPressEnd: endPress,
     onWheelOver: (id) => startAudition(id, 'wheel'),
+    onLengthStep: (id, steps) => {
+      wheelStep('length', id);
+      resizeEdge(id, 'right', steps);
+    },
     // In a drum lane the wheel moves through the drums in the order of the Pitch list.
-    onPitchStep: (id, steps) =>
+    onPitchStep: (id, steps) => {
+      wheelStep('pitch', id);
       setBlocks((current) => {
         const block = current.find((b) => b.id === id);
         if (!block) return current;
         const drums = latestRef.current.lanes.find((lane) => lane.id === block.laneId)?.sound === 'drums';
         return setBlockPitch(current, id, drums ? stepDrum(block.pitch, steps) : block.pitch + steps);
-      }),
+      });
+    },
   });
 
   /** What is on screen now, for the undo history. */
@@ -2256,6 +2272,21 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     paste: pasteRef.current,
   });
 
+  /** Starts a new step of the undo history; set by the effect below. */
+  const beginStepRef = useRef<() => void>(() => {});
+  /** What the wheel changed last within the current undo step, and of which block. */
+  const wheelStepRef = useRef<{ kind: 'pitch' | 'length'; id: number } | null>(null);
+  /**
+   * The wheel's changes of one kind to one block are one undo step, which a wheel change of another kind or block, a
+   * key press or a click ends.
+   */
+  const wheelStep = (kind: 'pitch' | 'length', id: number) => {
+    const last = wheelStepRef.current;
+    if (last?.kind === kind && last.id === id) return;
+    beginStepRef.current();
+    wheelStepRef.current = { kind, id };
+  };
+
   // Each input of the user starts a new step of the undo history; typing in a text field is one step until it is left.
   useEffect(() => {
     const textField = (target: EventTarget | null) =>
@@ -2266,7 +2297,9 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       inputRef.current++;
       screenBeforeRef.current = currentScreen();
       restoringRef.current = false;
+      wheelStepRef.current = null;
     };
+    beginStepRef.current = begin;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Control' || e.key === 'Shift' || e.key === 'Alt' || e.key === 'Meta') return;
       const field = textField(e.target);

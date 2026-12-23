@@ -28,6 +28,7 @@ describe('cheat sheet', () => {
     expect(page).toContain('<kbd>Ctrl+C</kbd>');
     expect(page).toContain('<kbd>Ctrl+V</kbd>');
     expect(page).toContain('<kbd>Shift+drag</kbd>');
+    expect(page).toContain('<kbd>Shift+wheel</kbd>');
     for (const row of EVERYWHERE_KEYS) expect(page).toContain(escaped(row.brief));
   });
 

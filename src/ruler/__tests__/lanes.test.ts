@@ -248,9 +248,19 @@ describe('resizeBlock', () => {
   });
 
   it('only extends into free space on the lane, after the lane start', () => {
-    expect(resizeBlock(blocks, 1, grid, 'right', 3)).toBeUndefined(); // 4.5 is inside block 2
-    expect(resizeBlock(blocks, 1, grid, 'right', 2)).toEqual({ start: 2, end: 4 }); // touching block 2
+    // 4.5 is inside block 2, so the edge stops on its left edge.
+    expect(resizeBlock(blocks, 1, grid, 'right', 3)).toEqual({ start: 2, end: 4, neighbourId: 2 });
+    expect(resizeBlock(blocks, 1, grid, 'right', 2)).toEqual({ start: 2, end: 4 }); // touching block 2, on a mark
     expect(resize(3, 'left', -1)).toBeUndefined(); // the lane starts at mark 1
+  });
+
+  it('stops a right edge on the next block, also between marks, and no further', () => {
+    const near = [b(1, 7, 2, 3), b(2, 7, 3.2, 4)];
+    expect(resizeBlock(near, 1, grid, 'right', 1)).toEqual({ start: 2, end: 3.2, neighbourId: 2 });
+    expect(resizeBlock(near, 1, grid, 'right', 5)).toEqual({ start: 2, end: 3.2, neighbourId: 2 });
+    expect(resizeBlock([b(1, 7, 2, 3.2), b(2, 7, 3.2, 4)], 1, grid, 'right', 1)).toBeUndefined();
+    // Shortening from there goes back onto a mark.
+    expect(resizeBlock([b(1, 7, 2, 3.2), b(2, 7, 3.2, 4)], 1, grid, 'right', -1)).toEqual({ start: 2, end: 3 });
   });
 
   it('steps from between marks to the neighbouring mark first', () => {

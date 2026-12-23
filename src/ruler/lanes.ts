@@ -236,8 +236,10 @@ export function blockNextToLine(
 
 /**
  * The edges of block `id` after moving one of them this many marks of the grid to the right (positive) or left.
- * From a position between two marks, the first step goes to the neighbouring mark. Undefined if the edge can't
- * move there: past the lane's left end, onto another block of the lane, or onto or past the other edge.
+ * From a position between two marks, the first step goes to the neighbouring mark. A right edge moving right that
+ * would pass the next block of the lane stops on that block's left edge instead, with neighbourId set, even where that
+ * isn't a mark. Undefined if the edge can't move: past the lane's left end, onto another block of the lane, onto or
+ * past the other edge, or on from the next block's left edge.
  */
 export function resizeBlock(
   blocks: Block[],
@@ -245,7 +247,7 @@ export function resizeBlock(
   grid: Grid,
   side: 'left' | 'right',
   offset: number,
-): { start: number; end: number } | undefined {
+): { start: number; end: number; neighbourId?: number } | undefined {
   const block = blocks.find((b) => b.id === id);
   if (!block) return undefined;
   const { origin, interval } = grid;
@@ -259,8 +261,14 @@ export function resizeBlock(
     if (x < leftLimit - tolerance || block.end - x < tolerance) return undefined;
     return { start: x, end: block.end };
   }
-  const rightLimit = Math.min(Infinity, ...others.filter((b) => b.start >= block.end - tolerance).map((b) => b.start));
-  if (x > rightLimit + tolerance || x - block.start < tolerance) return undefined;
+  const next = others
+    .filter((b) => b.start >= block.end - tolerance)
+    .reduce<Block | undefined>((best, b) => (!best || b.start < best.start ? b : best), undefined);
+  if (next && x > next.start + tolerance) {
+    // The last step up to the next block may be shorter than an interval.
+    return offset > 0 && next.start - block.end > tolerance ? { start: block.start, end: next.start, neighbourId: next.id } : undefined;
+  }
+  if (x - block.start < tolerance) return undefined;
   return { start: block.start, end: x };
 }
 

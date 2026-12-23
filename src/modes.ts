@@ -370,7 +370,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
     { key: 's', command: { action: 'resize', side: 'left', offset: -1 }, brief: 'left edge back', description: 'move the left edge of the highlighted rectangle to the previous mark of the selected ruler, which it then lies on' },
     { key: 'g', command: { action: 'resize', side: 'left', offset: 1 }, brief: 'left edge on', description: 'move the left edge of the highlighted rectangle to the next mark of the selected ruler, which it then lies on; it cannot reach the right edge' },
     { key: 'h', command: { action: 'resize', side: 'right', offset: -1 }, brief: 'right edge back', description: 'move the right edge of the highlighted rectangle to the previous mark of the selected ruler, which it then lies on; it cannot reach the left edge' },
-    { key: 'l', command: { action: 'resize', side: 'right', offset: 1 }, brief: 'right edge on', description: 'move the right edge of the highlighted rectangle to the next mark of the selected ruler, which it then lies on' },
+    { key: 'l', command: { action: 'resize', side: 'right', offset: 1 }, brief: 'right edge on', description: 'move the right edge of the highlighted rectangle to the next mark of the selected ruler, which it then lies on; if the next rectangle starts before that mark, the edge stops on its left edge. Shift+wheel over a rectangle does the same' },
   ],
   lane: listBindings('lane', { key: 'n', command: { action: 'create' }, brief: 'new lane at the bottom', description: 'create a new lane at the bottom' }),
   ruler: listBindings('ruler', {
@@ -445,6 +445,11 @@ export const EVERYWHERE_KEYS: KeyHelp[] = [
     keys: 'Shift+drag', brief: 'move the rectangle along its lane',
     description:
       "drag a rectangle with Shift held to move it along its lane; a paste cursor shows where it goes, green where the space is free (its own place counts as free) and red where another rectangle is in the way. Releasing the button moves it there if the cursor is green; if it is red, it stays and a warning says so. In Exact placement it only stops where its edges land on lines of their own rulers; in the other placements on the lines of the selected ruler, keeping its length. It keeps its content, and z moves it back. Shift+click alone just highlights it",
+  },
+  {
+    keys: 'Shift+wheel', brief: 'lengthen or shorten the rectangle',
+    description:
+      "roll the wheel over a rectangle with Shift held to move its right edge, mark by mark of the selected ruler: away from you lengthens it, towards you shortens it, and the left edge stays. It can't get shorter than nothing, and it stops on the left edge of the next rectangle, even where that isn't a mark; a refused step shows a warning. The rolls on one rectangle are one undo step. Over empty space and the rulers it moves along the rulers, as a sideways trackpad swipe does everywhere",
   },
   {
     keys: 'Ctrl+click', brief: 'choose the rectangle (pattern mode)',

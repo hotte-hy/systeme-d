@@ -955,7 +955,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
               <li>Shift + drag on a rectangle moves it along its lane, if the paste cursor shown is green when the button is released.</li>
               <li>With the mouse pointer on a rectangle, this window shows its ruler, length, pitch, chord, X-SAMPA and lyric.</li>
               <li>Ctrl + click on a rectangle chooses it for a pattern, or unchooses it, and switches to pattern mode.</li>
-              <li>Shift + wheel, or a sideways trackpad swipe, moves along the rulers even over a rectangle, without changing its pitch.</li>
+              <li>Shift + wheel over a rectangle moves its right edge along the marks of the selected ruler, up to the next rectangle; elsewhere it moves along the rulers, as a sideways trackpad swipe does everywhere.</li>
               <li>Ctrl + Z undoes the last change to the project, Ctrl + Y redoes it (z and y without Ctrl do the same).</li>
               <li>Ctrl + C copies the chosen rectangles in pattern mode, otherwise the highlighted rectangle (not in next mode).</li>
               <li>Ctrl + V shows or hides the paste cursor; the arrow keys move it, and Enter pastes.</li>

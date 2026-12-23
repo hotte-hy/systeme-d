@@ -39,7 +39,8 @@ export function showWarning(text: string): void {
 /**
  * What the help window shows: the information about the rectangle under the mouse pointer (see showRectangleInfo),
  * the latest warning while it lasts (see showWarning), and the explanation of what the mouse pointer is over, anywhere
- * in the window (undefined where there is none).
+ * in the window (undefined where there is none). A warning that comes about the rectangle under the pointer (or the
+ * one a button was pressed on) is shown in place of its information, until the information changes.
  */
 export function useHoverHelp(): { info: string | undefined; help: string | undefined; warning: string | undefined } {
   const [info, setInfo] = useState<string | undefined>(undefined);
@@ -51,9 +52,29 @@ export function useHoverHelp(): { info: string | undefined; help: string | undef
   const warnedOverRef = useRef<Element | null>(null);
   const warningRef = useRef(warning);
   warningRef.current = warning;
+  /** The rectangle information a warning came over, which the warning hides while it lasts; undefined if none. */
+  const [warnedInfo, setWarnedInfo] = useState<string | undefined>(undefined);
   useEffect(() => {
+    /** The rectangle information shown now, the last one shown, and whether a mouse button is held. */
+    let current: string | undefined;
+    let last: string | undefined;
+    let held = false;
+    const onButtons = (e: PointerEvent) => {
+      held = e.buttons !== 0;
+    };
+    const onInfo = (text: string | undefined) => {
+      current = text;
+      if (text !== undefined) {
+        // Other information than the warning came over ends its hiding.
+        if (text !== last) setWarnedInfo(undefined);
+        last = text;
+      }
+      setInfo(text);
+    };
     const onWarning = (text: string) => {
       warnedOverRef.current = overRef.current;
+      // The information is hidden while a button is held, e.g. for a refused Ctrl+click on the rectangle.
+      setWarnedInfo(current ?? (held ? last : undefined));
       setWarning(text);
     };
     const onOver = (e: MouseEvent) => {
@@ -72,15 +93,20 @@ export function useHoverHelp(): { info: string | undefined; help: string | undef
       setHelp(undefined);
     };
     warningListeners.add(onWarning);
-    infoListeners.add(setInfo);
+    infoListeners.add(onInfo);
     window.addEventListener('mouseover', onOver);
     window.addEventListener('mouseout', onOut);
+    window.addEventListener('pointerdown', onButtons, true);
+    window.addEventListener('pointerup', onButtons, true);
     return () => {
       warningListeners.delete(onWarning);
-      infoListeners.delete(setInfo);
+      infoListeners.delete(onInfo);
       window.removeEventListener('mouseover', onOver);
       window.removeEventListener('mouseout', onOut);
+      window.removeEventListener('pointerdown', onButtons, true);
+      window.removeEventListener('pointerup', onButtons, true);
     };
   }, []);
-  return { info, help, warning };
+  const hidden = warning !== undefined && info !== undefined && info === warnedInfo;
+  return { info: hidden ? undefined : info, help, warning };
 }

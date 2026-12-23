@@ -24,6 +24,8 @@ interface BlockDrawingOptions {
   onMoveCancel: () => void;
   /** Rolling the wheel over a block changes its pitch by this many semitones (positive = up). */
   onPitchStep: (id: number, semitones: number) => void;
+  /** Rolling the wheel over a block with Shift held moves its right edge this many marks (positive = longer). */
+  onLengthStep: (id: number, steps: number) => void;
   /** The left button went down on a block, and up again (or the press was cancelled). */
   onPressStart: (id: number) => void;
   onPressEnd: () => void;
@@ -160,14 +162,16 @@ export function useBlockDrawing(targetRef: RefObject<HTMLElement>, options: Bloc
       }
     };
 
-    // Wheel distance not yet turned into a semitone, so that trackpads' small steps add up.
-    let wheel = { blockId: -1, px: 0 };
+    // Wheel distance not yet turned into a semitone or a mark, so that trackpads' small steps add up.
+    let wheel = { blockId: -1, shift: false, px: 0 };
 
     // Also in the capture phase, so that the wheel over a block doesn't also scroll the rulers.
-    // Ctrl + wheel still zooms, and mostly horizontal trackpad scrolling still scrolls.
+    // Ctrl + wheel still zooms, and mostly horizontal trackpad scrolling without Shift still scrolls.
     const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-      const { laneAt, blocks, onHighlight, onPitchStep, onWheelOver } = optionsRef.current;
+      if (e.ctrlKey || e.metaKey) return;
+      const shift = e.shiftKey;
+      if (!shift && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const { laneAt, blocks, onHighlight, onPitchStep, onLengthStep, onWheelOver } = optionsRef.current;
       const { x, y } = localPosition(e);
       const hit = laneAt(x, y);
       const block = hit && blockAt(blocks(), hit.laneId, hit.worldX);
@@ -176,14 +180,17 @@ export function useBlockDrawing(targetRef: RefObject<HTMLElement>, options: Bloc
       e.preventDefault();
       e.stopPropagation();
       onHighlight(block.id);
-      onWheelOver(block.id);
-      if (wheel.blockId !== block.id) wheel = { blockId: block.id, px: 0 };
-      // Rolling away from the user (negative deltaY) raises the pitch.
-      wheel.px -= e.deltaY * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE_PX : 1);
-      const semitones = Math.trunc(wheel.px / WHEEL_PX_PER_SEMITONE);
-      if (semitones === 0) return;
-      wheel.px -= semitones * WHEEL_PX_PER_SEMITONE;
-      onPitchStep(block.id, semitones);
+      if (!shift) onWheelOver(block.id);
+      if (wheel.blockId !== block.id || wheel.shift !== shift) wheel = { blockId: block.id, shift, px: 0 };
+      // Browsers send Shift + wheel as sideways scrolling, so it takes the larger of the two.
+      const delta = shift && Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      // Rolling away from the user (a negative delta) raises the pitch, or lengthens the block.
+      wheel.px -= delta * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE_PX : 1);
+      const steps = Math.trunc(wheel.px / WHEEL_PX_PER_SEMITONE);
+      if (steps === 0) return;
+      wheel.px -= steps * WHEEL_PX_PER_SEMITONE;
+      if (shift) onLengthStep(block.id, steps);
+      else onPitchStep(block.id, steps);
     };
 
     target.addEventListener('wheel', onWheel, { capture: true, passive: false });
