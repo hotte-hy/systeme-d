@@ -269,7 +269,7 @@ interface Work {
 
 const keyOfWork = (work: Work) => workKey(work.state, work.bpm);
 
-/** Pattern mode's kinds of paste cursor, shown with p, i, o and t. */
+/** Pattern mode's kinds of paste cursor, shown with v, i, o and t. */
 type PasteKind = 'whole' | 'integrate' | 'overwrite' | 'trim';
 const PASTE_KINDS: Partial<Record<Command['action'], PasteKind>> = {
   cursor: 'whole',
@@ -465,10 +465,10 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     state.cursor = cursor;
     return { laneIds, range, candidates, cursor };
   };
-  /** The paste cursor of depeche and pattern mode, shown with p; null while hidden. */
+  /** The paste cursor of depeche and pattern mode, shown with v; null while hidden. */
   const pasteRef = useRef<PasteCursor | null>(null);
   /**
-   * The kind of paste cursor: shown with p it pastes the whole pattern into empty space; with i it integrates, pasting
+   * The kind of paste cursor: shown with v it pastes the whole pattern into empty space; with i it integrates, pasting
    * the pattern's rectangles whose own places are empty; with o it overwrites, deleting the rectangles in their way.
    */
   const pasteKindRef = useRef<PasteKind>('whole');
@@ -1577,12 +1577,12 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   };
 
   /**
-   * Pasting in depeche and pattern mode: p shows the paste cursor, or hides it, and in pattern mode i likewise the
+   * Pasting in depeche and pattern mode: v shows the paste cursor, or hides it, and in pattern mode i likewise the
    * integrating one, which pastes only the rectangles whose own places are empty, and o the overwriting one, which
    * deletes the rectangles in the way of the pattern's, and t the trimming one, which cuts just the places of the
    * pattern's rectangles out of those in their way; while one is shown,
    * h and l move it to the previous or next mark of the selected ruler, j and k
-   * a lane down or up, v pastes the pattern if the space under it is empty and moves it on by the pattern's width.
+   * a lane down or up, p pastes the pattern if the space under it is empty and moves it on by the pattern's width.
    * The cursor starts at its first place at or right of the origin's x: on the origin's lane (as far down as the copy
    * fits), or without one on the lanes the copy came from. Returns whether the command was one of these.
    */
@@ -1619,7 +1619,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     }
     if (!cursor || !pattern) {
       if (command.action !== 'paste') return false;
-      showWarning(pattern ? 'There is no paste cursor: show it with p first.' : NOTHING_COPIED);
+      showWarning(pattern ? 'There is no paste cursor: show it with v first.' : NOTHING_COPIED);
       return true;
     }
     const moveTo = (next: PasteCursor) => {

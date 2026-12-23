@@ -208,8 +208,8 @@ describe('pattern mode', () => {
     expect(MODE_COMMANDS.pattern.s).toEqual({ action: 'choose', scope: 'lane' });
     expect(MODE_COMMANDS.pattern.d).toEqual({ action: 'choose', scope: 'one' });
     expect(MODE_COMMANDS.pattern.c).toEqual({ action: 'copy' });
-    expect(MODE_COMMANDS.pattern.p).toEqual({ action: 'cursor' });
-    expect(MODE_COMMANDS.pattern.v).toEqual({ action: 'paste' });
+    expect(MODE_COMMANDS.pattern.v).toEqual({ action: 'cursor' });
+    expect(MODE_COMMANDS.pattern.p).toEqual({ action: 'paste' });
     expect(MODE_COMMANDS.pattern.i).toEqual({ action: 'integrate' });
     expect(MODE_COMMANDS.pattern.o).toEqual({ action: 'overwrite' });
     expect(MODE_COMMANDS.pattern.t).toEqual({ action: 'trim' });
