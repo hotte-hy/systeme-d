@@ -231,3 +231,17 @@ describe('cheat sheet texts', () => {
     }
   });
 });
+
+describe('focus mode', () => {
+  it('is set with "m f" and moves and zooms the view with h, l, j and k', () => {
+    expect(readModeKey(true, 'f')).toMatchObject({ mode: 'focus' });
+    expect(MODE_COMMANDS.focus).toMatchObject({
+      h: { action: 'pan', offset: -1 },
+      l: { action: 'pan', offset: 1 },
+      j: { action: 'zoom', offset: 1 },
+      k: { action: 'zoom', offset: -1 },
+      z: { action: 'undo' },
+    });
+    expect(HELP_ORDER).toContain('focus');
+  });
+});

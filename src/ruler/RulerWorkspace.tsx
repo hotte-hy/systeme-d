@@ -117,7 +117,7 @@ import { rectangleInfo } from './rectangleInfo';
 import { useBlockDrawing } from './useBlockDrawing';
 import { useBranchDrag } from './useBranchDrag';
 import { usePanZoom } from './usePanZoom';
-import { FIRST_MARK, fitFirstMarks, INITIAL_VIEW, scrollToMark, toScreen, toWorld, type View } from './viewport';
+import { FIRST_MARK, fitFirstMarks, INITIAL_VIEW, panByWorld, scrollToMark, toScreen, toWorld, zoomAt, ZOOM_STEP, type View } from './viewport';
 
 /** The part of the main ruler that playback runs through, read again every frame; end is undefined if there is nothing to play. */
 interface PlaybackRegion {
@@ -1356,6 +1356,19 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   /** The selected ruler's marks. */
   const selectedRulerRow = () => layoutRef.current.rows.find((row) => row.node.selected);
 
+  /** Moves the view by intervals of the selected ruler, or zooms it around its centre by steps of a wheel notch. */
+  const focusCommand = (command: Command) => {
+    const view = viewRef.current;
+    if (command.action === 'pan') {
+      const row = selectedRulerRow();
+      if (row) viewRef.current = panByWorld(view, command.offset * row.interval);
+    } else if (command.action === 'zoom') {
+      const rulerWidth = Math.max(0, sizeRef.current.width - layoutRef.current.gutter - RIGHT_GUTTER_PX);
+      viewRef.current = zoomAt(view, rulerWidth / 2, ZOOM_STEP ** command.offset);
+    } else return;
+    requestDraw();
+  };
+
   const borderCommand = (command: Command) => {
     const row = selectedRulerRow();
     const borders = bordersRef.current;
@@ -2536,6 +2549,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
         if (mode === 'lane') laneCommand(command);
         if (mode === 'ruler') rulerCommand(command);
         if (mode === 'border') borderCommand(command);
+        if (mode === 'focus') focusCommand(command);
         if (mode === 'transport') transportCommand(command);
         return undefined;
       },

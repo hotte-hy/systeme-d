@@ -1,7 +1,7 @@
 /**
  * Modes decide how key strokes are read. The "m" key starts a mode command and the next key names the mode:
  * "m h" sets the help mode, "m e" the extension mode, "m l" the lane mode, "m r" the ruler mode, "m b" the
- * border mode, "m t" the transport mode, "m d" the depeche mode, "m c" the content mode, "m n" the next mode, "m p" the pattern mode,
+ * border mode, "m f" the focus mode, "m t" the transport mode, "m d" the depeche mode, "m c" the content mode, "m n" the next mode, "m p" the pattern mode,
  * "m s" the sheet mode, "m a" the about mode, "m y" the why mode, "m w" the what mode.
  *
  * The keys of each mode are described here, next to what they do, and the help overlay is made from these
@@ -12,7 +12,7 @@
 
 import { DRUMS, type Drum } from './drums';
 
-export const MODES = ['depeche', 'content', 'help', 'extension', 'lane', 'ruler', 'border', 'transport', 'next', 'pattern', 'sheet', 'about', 'why', 'what'] as const;
+export const MODES = ['depeche', 'content', 'help', 'extension', 'lane', 'ruler', 'border', 'focus', 'transport', 'next', 'pattern', 'sheet', 'about', 'why', 'what'] as const;
 export type Mode = (typeof MODES)[number];
 
 export const DEFAULT_MODE: Mode = 'depeche';
@@ -25,6 +25,7 @@ export const MODE_LABELS: Record<Mode, string> = {
   lane: 'Lane',
   ruler: 'Ruler',
   border: 'Border',
+  focus: 'Focus',
   transport: 'Transport',
   next: 'Next',
   pattern: 'Pattern',
@@ -43,6 +44,7 @@ export const MODE_KEYS: Record<Mode, string> = {
   lane: 'l',
   ruler: 'r',
   border: 'b',
+  focus: 'f',
   transport: 't',
   next: 'n',
   pattern: 'p',
@@ -64,6 +66,7 @@ export const MODE_SUMMARIES: Record<Mode, string> = {
   lane: 'create, remove, select and move lanes; the lanes are the same in all worksheets',
   ruler: 'select the main ruler or a sub-ruler, and derive, remove and move sub-rulers; one ruler is always selected, at first the main ruler. Changing or removing a ruler moves nothing that was placed with it',
   border: 'mark an interval with two green borders, moved along the marks of the selected ruler; they stay where they are when rulers change, and are saved with the worksheet',
+  focus: 'move and zoom the view: along the rulers interval by interval of the selected ruler, and in and out by the step of a mouse-wheel notch, around the centre of the view',
   transport: 'play, stop and loop, between the borders if they are visible',
   next: 'add rectangles and empty spaces one after the other, to the right of the highlighted rectangle',
   pattern: 'choose rectangles of some lanes between the borders, copy (or cut) them as a pattern and paste it into empty space, or integrate its rectangles one by one into the empty places among others, or overwrite or trim the rectangles in its way, once or several times in a row; a copied pattern can be pasted in another worksheet',
@@ -82,6 +85,7 @@ export const MODE_BRIEFS: Record<Mode, string> = {
   lane: 'manage lanes',
   ruler: 'manage rulers',
   border: 'set the borders',
+  focus: 'move and zoom the view',
   transport: 'play and stop',
   next: 'add one after the other',
   pattern: 'copy and paste patterns',
@@ -93,7 +97,7 @@ export const OVERLAY_MODES: readonly Mode[] = ['help', 'about', 'why', 'what'];
 export const isOverlayMode = (mode: Mode) => OVERLAY_MODES.includes(mode);
 
 /** The order of the modes in the help overlay: help first. */
-export const HELP_ORDER: Mode[] = ['help', 'about', 'why', 'what', 'sheet', 'extension', 'lane', 'ruler', 'border', 'transport', 'depeche', 'content', 'next', 'pattern'];
+export const HELP_ORDER: Mode[] = ['help', 'about', 'why', 'what', 'sheet', 'extension', 'lane', 'ruler', 'border', 'focus', 'transport', 'depeche', 'content', 'next', 'pattern'];
 
 /** What a key does in a mode. Offsets are positive downwards. */
 export type Command =
@@ -137,6 +141,8 @@ export type Command =
   | { action: 'line'; direction: 'left' | 'right' | 'up' | 'down' }
   | { action: 'highlight'; direction: 'left' | 'right' | 'up' | 'down' }
   | { action: 'resize'; side: 'left' | 'right'; offset: number }
+  | { action: 'pan'; offset: number }
+  | { action: 'zoom'; offset: number }
   | { action: 'copySheet' }
   | { action: 'newSheet' }
   | { action: 'sheetName' }
@@ -384,6 +390,12 @@ const BINDINGS: Record<Mode, Binding[]> = {
     { key: 'h', command: { action: 'border', side: 'right', offset: -1 }, brief: 'right border back', description: 'move the right border to the previous mark of the selected ruler' },
     { key: 'l', command: { action: 'border', side: 'right', offset: 1 }, brief: 'right border on', description: 'move the right border to the next mark of the selected ruler' },
     { key: 'r', command: { action: 'hide' }, brief: 'hide the borders', description: 'hide the borders' },
+  ],
+  focus: [
+    { key: 'h', command: { action: 'pan', offset: -1 }, brief: 'view one interval left', description: 'move the view one interval of the selected ruler to the left, but not past the start of the lanes' },
+    { key: 'l', command: { action: 'pan', offset: 1 }, brief: 'view one interval right', description: 'move the view one interval of the selected ruler to the right' },
+    { key: 'j', command: { action: 'zoom', offset: 1 }, brief: 'zoom in', description: 'zoom in around the centre of the view, as far as one notch of Ctrl + wheel does' },
+    { key: 'k', command: { action: 'zoom', offset: -1 }, brief: 'zoom out', description: 'zoom out around the centre of the view, as far as one notch of Ctrl + wheel does' },
   ],
   transport: [
     {

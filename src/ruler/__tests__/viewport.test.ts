@@ -7,9 +7,11 @@ import {
   MAX_SCALE,
   MIN_SCALE,
   panBy,
+  panByWorld,
   scrollToMark,
   toScreen,
   toWorld,
+  ZOOM_STEP,
   zoomAt,
 } from '../viewport';
 
@@ -66,5 +68,18 @@ describe('viewport', () => {
       expect(toScreen(view, FIRST_MARK)).toBeCloseTo(LEFT_PADDING_PX);
       expect(toScreen(view, FIRST_MARK + 9)).toBeCloseTo(width - LEFT_PADDING_PX);
     }
+  });
+});
+
+describe('focus mode steps', () => {
+  it('moves the view by world units, not past the start', () => {
+    const view = { offsetX: 10, scale: 20 };
+    expect(panByWorld(view, 0.5)).toEqual({ offsetX: 10.5, scale: 20 });
+    expect(panByWorld(view, -100).offsetX).toBeCloseTo(FIRST_MARK - LEFT_PADDING_PX / 20);
+  });
+
+  it('zooms by one notch of the wheel', () => {
+    expect(ZOOM_STEP).toBeCloseTo(Math.exp(0.15));
+    expect(zoomAt({ offsetX: 10, scale: 20 }, 0, ZOOM_STEP).scale).toBeCloseTo(20 * ZOOM_STEP);
   });
 });

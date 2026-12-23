@@ -55,13 +55,13 @@ const modeBox = (mode: Mode) =>
 const STYLE = `
 @page { size: A4 landscape; margin: 8mm; }
 * { box-sizing: border-box; }
-body { margin: 0; padding: 8mm; font: 7.5pt/1.3 system-ui, sans-serif; color: #111; background: #fff; }
+body { margin: 0; padding: 8mm; font: 7.5pt/1.25 system-ui, sans-serif; color: #111; background: #fff; }
 @media print { body { padding: 0; } }
 header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2mm; }
 h1 { font-size: 13pt; margin: 0; }
 header span { color: #666; }
 main { columns: 5; column-gap: 3mm; }
-section { break-inside: avoid; border: 0.3mm solid #999; border-radius: 1.5mm; padding: 1.5mm 2mm; margin-bottom: 3mm; }
+section { break-inside: avoid; border: 0.3mm solid #999; border-radius: 1.5mm; padding: 1.5mm 2mm; margin-bottom: 2mm; }
 h2 { font-size: 9pt; margin: 0; }
 .mode { white-space: nowrap; }
 section > p { margin: 0 0 1mm; color: #666; font-style: italic; }

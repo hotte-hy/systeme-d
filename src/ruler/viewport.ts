@@ -27,6 +27,13 @@ export function toWorld(view: View, screenX: number): number {
   return screenX / view.scale + view.offsetX;
 }
 
+/** Zoom factor per pixel of wheel delta. */
+export const ZOOM_SPEED = 0.0015;
+/** Wheel delta of one notch of a mouse wheel, in px. */
+export const WHEEL_NOTCH_PX = 100;
+/** The zoom factor of one notch of Ctrl + wheel, and of one zoom key in focus mode. */
+export const ZOOM_STEP = Math.exp(WHEEL_NOTCH_PX * ZOOM_SPEED);
+
 /** Keeps the zoom inside its limits and stops the ruler's left end from moving past the padding. */
 export function clampView(view: View): View {
   const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, view.scale));
@@ -37,6 +44,11 @@ export function clampView(view: View): View {
 /** Moves the ruler's content by dxPx pixels (positive = content moves right). */
 export function panBy(view: View, dxPx: number): View {
   return clampView({ offsetX: view.offsetX - dxPx / view.scale, scale: view.scale });
+}
+
+/** Moves the view by dx world units (positive = to the right, so the content moves left). */
+export function panByWorld(view: View, dx: number): View {
+  return clampView({ offsetX: view.offsetX + dx, scale: view.scale });
 }
 
 /** Zooms by factor while keeping the world point under screenX fixed. */

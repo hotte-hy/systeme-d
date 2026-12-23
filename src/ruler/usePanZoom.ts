@@ -1,8 +1,6 @@
 import { useEffect, type MutableRefObject, type RefObject } from 'react';
-import { panBy, zoomAt, type View } from './viewport';
+import { panBy, ZOOM_SPEED, zoomAt, type View } from './viewport';
 
-/** Zoom factor per pixel of wheel delta. */
-const ZOOM_SPEED = 0.0015;
 const LINE_HEIGHT_PX = 16;
 /** A press and release that moves less than this counts as a click rather than a drag. */
 const CLICK_TOLERANCE_PX = 4;
