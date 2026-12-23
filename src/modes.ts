@@ -213,9 +213,9 @@ const BINDINGS: Record<Mode, Binding[]> = {
       key: 'v',
       command: { action: 'cursor' }, brief: 'show or hide the paste cursor',
       description:
-        'show or hide the paste cursor; needs something copied, a rectangle here or a pattern in pattern mode. It starts at the highlighted rectangle, on its lane (or as far down as the copy fits), or on the top lane at the left of the view; h and l move it to its previous or next place, j and k a lane down or up. It is green where the space is empty and red where a rectangle is in the way. The Placement field (r in pattern mode) says how: Exact keeps every edge on a line of its own ruler, so the cursor only stops where all edges land on their lines; Free stops on the lines of the selected ruler and keeps the lengths, an edge off its ruler taking another ruler with a line there; Quantized moves every edge to the nearest line of the selected ruler, dropping rectangles whose edges meet; Scaled stretches or squeezes the copy so that the ruler of the start of its leftmost rectangle becomes the selected ruler',
+        'show or hide the paste cursor (Ctrl+V does the same); needs something copied, a rectangle here or a pattern in pattern mode. It starts at the highlighted rectangle, on its lane (or as far down as the copy fits), or on the top lane at the left of the view; h and l move it to its previous or next place, j and k a lane down or up. It is green where the space is empty and red where a rectangle is in the way. The Placement field (r in pattern mode) says how: Exact keeps every edge on a line of its own ruler, so the cursor only stops where all edges land on their lines; Free stops on the lines of the selected ruler and keeps the lengths, an edge off its ruler taking another ruler with a line there; Quantized moves every edge to the nearest line of the selected ruler, dropping rectangles whose edges meet; Scaled stretches or squeezes the copy so that the ruler of the start of its leftmost rectangle becomes the selected ruler',
     },
-    { key: 'p', command: { action: 'paste' }, brief: 'paste', description: 'paste the copy where the paste cursor is, if its space is empty (green), like v and p in pattern mode; rectangles that quantizing drops are outlined faintly and not pasted. The cursor then moves on to its first place after the pasted copy' },
+    { key: 'p', command: { action: 'paste' }, brief: 'paste', description: 'paste the copy where the paste cursor is, if its space is empty (green), like v and p in pattern mode; rectangles that quantizing drops are outlined faintly and not pasted. The cursor then moves on to its first place after the pasted copy. Enter does the same' },
   ],
   content: [
     { key: 'h', command: { action: 'highlight', direction: 'left' }, brief: 'highlight left', description: 'highlight the rectangle to the left on the same lane' },
@@ -318,7 +318,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
       key: 'v',
       command: { action: 'cursor' }, brief: 'show or hide the paste cursor',
       description:
-        'show or hide the paste cursor; needs something copied, a pattern here or a rectangle in depeche mode. It is as wide as the pattern (scaled in Scaled placement) and covers as many lanes as it, at its first place right of the right border (or of the rightmost rectangle without borders), on the lanes the pattern was copied from. It is green where the space is empty and red where a rectangle is in the way; rectangles that quantizing drops are outlined faintly. While another kind of paste cursor (i, o or t) is shown, switch to this one. The Placement field (r in pattern mode) says how: Exact keeps every edge on a line of its own ruler, so the cursor only stops where all edges land on their lines; Free stops on the lines of the selected ruler and keeps the lengths, an edge off its ruler taking another ruler with a line there; Quantized moves every edge to the nearest line of the selected ruler, dropping rectangles whose edges meet; Scaled stretches or squeezes the copy so that the ruler of the start of its leftmost rectangle becomes the selected ruler',
+        'show or hide the paste cursor (Ctrl+V does the same); needs something copied, a pattern here or a rectangle in depeche mode. It is as wide as the pattern (scaled in Scaled placement) and covers as many lanes as it, at its first place right of the right border (or of the rightmost rectangle without borders), on the lanes the pattern was copied from. It is green where the space is empty and red where a rectangle is in the way; rectangles that quantizing drops are outlined faintly. While another kind of paste cursor (i, o or t) is shown, switch to this one. The Placement field (r in pattern mode) says how: Exact keeps every edge on a line of its own ruler, so the cursor only stops where all edges land on their lines; Free stops on the lines of the selected ruler and keeps the lengths, an edge off its ruler taking another ruler with a line there; Quantized moves every edge to the nearest line of the selected ruler, dropping rectangles whose edges meet; Scaled stretches or squeezes the copy so that the ruler of the start of its leftmost rectangle becomes the selected ruler',
     },
     {
       key: 'i',
@@ -342,7 +342,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
       key: 'p',
       command: { action: 'paste' }, brief: 'paste',
       description:
-        'paste the pattern where the paste cursor is, if the space is empty (green); with the integrating cursor of i, paste only its green rectangles, into the empty places between the rectangles already there; with the overwriting cursor of o, paste all its rectangles, deleting the red ones in their way; with the trimming cursor of t, paste all its rectangles, shortening or splitting those in their way so that just their places are freed. The cursor then moves on to its first place after the pasted pattern, so that repeated p pastes the pattern again and again in a row',
+        'paste the pattern where the paste cursor is, if the space is empty (green); with the integrating cursor of i, paste only its green rectangles, into the empty places between the rectangles already there; with the overwriting cursor of o, paste all its rectangles, deleting the red ones in their way; with the trimming cursor of t, paste all its rectangles, shortening or splitting those in their way so that just their places are freed. The cursor then moves on to its first place after the pasted pattern, so that repeated p pastes the pattern again and again in a row. Enter does the same',
     },
     {
       key: 'r',
@@ -425,11 +425,16 @@ export const EVERYWHERE_KEYS: KeyHelp[] = [
   {
     keys: 'Arrow keys', brief: 'move the highlight',
     description:
-      'move the highlight to the rectangle on the left or right, or to the nearest one on the next lane below or above that has rectangles; with nothing highlighted, highlight the one in view nearest the middle of the view. In next mode they move the green line to the right end of the rectangle next to it, in pattern mode the select cursor to the neighbouring rectangle that can be chosen. Not in a text field or while a box is over the work',
+      'move the highlight to the rectangle on the left or right, or to the nearest one on the next lane below or above that has rectangles; with nothing highlighted, highlight the one in view nearest the middle of the view. In next mode they move the green line to the right end of the rectangle next to it, in pattern mode the select cursor to the neighbouring rectangle that can be chosen. While the paste cursor is shown, in depeche or pattern mode, they move it, as h, l, j and k do. Not in a text field or while a box is over the work',
   },
   {
     keys: 'Del', brief: 'delete the rectangle (not in next mode)',
     description: 'delete the highlighted rectangle, in every mode but next mode; z brings it back. It does nothing in a text field or while a box is over the work',
+  },
+  {
+    keys: 'Ctrl+V', brief: 'show the paste cursor',
+    description:
+      "show or hide the paste cursor, as v does in depeche and pattern mode. From another mode it switches to pattern mode if what was copied holds more than one rectangle, otherwise to depeche mode, and shows the paste cursor there. In a text field or a box over the work it pastes text as usual. Cmd+V on a Mac",
   },
   {
     keys: 'Ctrl+C', brief: 'copy (not in next mode)',
@@ -476,6 +481,7 @@ const OTHER_KEYS: Partial<Record<Mode, KeyHelp[]>> = {
       description:
         'shows the select cursor: the lane it is on is shaded and the rectangle it is on outlined like the highlight; it starts on the highlighted rectangle. Only rectangles wholly between the borders of border mode can be chosen, the others are faded; without borders, all rectangles can. Chosen rectangles are purple. They stay chosen when pattern mode is left and entered again, as long as they are still between the borders. Clicking a rectangle moves the cursor there. Leaving pattern mode hides the paste cursor',
     },
+    { keys: 'Enter', brief: 'paste', description: 'while the paste cursor is shown: paste, as p does' },
   ],
   content: [
     { keys: 'h l j k', brief: 'with no highlight: highlight in the middle', description: 'if no rectangle is highlighted, highlight the one in view nearest the middle of the view' },
@@ -490,6 +496,7 @@ const OTHER_KEYS: Partial<Record<Mode, KeyHelp[]>> = {
         'while the paste cursor is shown: move it to its previous or next place (see v), or to the lane below or above. It shows where the copy goes in the current placement, green where the place is free and red over a rectangle',
     },
     ...RECTANGLE_KEYS,
+    { keys: 'Enter', brief: 'paste', description: 'while the paste cursor is shown: paste, as p does' },
     { keys: 'Enter', brief: 'scroll to the mark', description: 'in the Mark field: scroll to the mark and leave the field' },
     { keys: 'Esc', brief: 'leave the Mark field', description: 'in the Mark field: leave the field' },
   ],

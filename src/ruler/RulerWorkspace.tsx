@@ -1754,6 +1754,9 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     requestDraw();
   };
 
+  /** The command function of a mode with a paste cursor (depeche and pattern mode); undefined for other modes. */
+  const pasteCommandOf = (mode: Mode) => (mode === 'depeche' ? depecheCommand : mode === 'pattern' ? patternCommand : undefined);
+
   /** Moves an edge of the highlighted block along the marks of the selected ruler, onto which it then belongs. */
   const extensionCommand = (command: Command) => {
     const { blocks, highlightedId } = layoutRef.current;
@@ -1843,6 +1846,8 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
    */
   const arrowKey = (direction: Direction) => {
     const mode = modeRef.current;
+    // While the paste cursor is shown, the arrow keys move it, as h, l, j and k do.
+    if (pasteCommandOf(mode) && pasteRef.current) return pasteCommandOf(mode)!({ action: 'highlight', direction });
     const { blocks, laneRows, highlightedId } = layoutRef.current;
     const laneIds = laneRows.map((row) => row.lane.id);
     if (mode === 'next') {
@@ -1868,6 +1873,32 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   const arrowKeyRef = useRef(arrowKey);
   arrowKeyRef.current = arrowKey;
 
+  /**
+   * Ctrl+V: in depeche and pattern mode, shows or hides the paste cursor as v does; from another mode, switches to
+   * pattern mode if the copy holds more than one rectangle, else to depeche mode, and shows it there.
+   */
+  const ctrlPaste = () => {
+    const pattern = clipboardRef.current;
+    if (!pattern) return showWarning(NOTHING_COPIED);
+    if (!pasteCommandOf(modeRef.current)) {
+      const target: Mode = pattern.rectangles.length > 1 ? 'pattern' : 'depeche';
+      onModeRequest?.(target);
+      modeRef.current = target;
+    }
+    pasteCommandOf(modeRef.current)?.({ action: 'cursor' });
+  };
+  const ctrlPasteRef = useRef(ctrlPaste);
+  ctrlPasteRef.current = ctrlPaste;
+  /** Enter: pastes like p while the paste cursor is shown in depeche or pattern mode; false if it doesn't apply. */
+  const enterPaste = (): boolean => {
+    const run = pasteCommandOf(modeRef.current);
+    if (!run || !pasteRef.current) return false;
+    run({ action: 'paste' });
+    return true;
+  };
+  const enterPasteRef = useRef(enterPaste);
+  enterPasteRef.current = enterPaste;
+
   /** Ctrl+C: in pattern mode the chosen rectangles, if any are chosen; otherwise the highlighted rectangle. */
   const ctrlCopy = () => {
     if (modeRef.current === 'pattern' && copyChosen()) return;
@@ -1880,6 +1911,8 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   // a text field. Del deletes the highlighted block in every mode but next mode, where the green line hides the
   // highlight, and the overlay modes; the arrow keys work in every mode but the overlay modes (see arrowKey). Ctrl+C
   // (Cmd+C) copies in the same modes as Del (see ctrlCopy), unless text is selected, which the browser then copies.
+  // Ctrl+V (Cmd+V) shows or hides the paste cursor, switching modes if needed (see ctrlPaste), and Enter pastes while
+  // it is shown; in text fields and overlays both are left to the browser.
   // Described in the help (modes.ts).
   useEffect(() => {
     const directions: Record<string, Direction> = {
@@ -1898,8 +1931,19 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
         ctrlCopyRef.current();
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.isComposing && e.key.toLowerCase() === 'v') {
+        if (inField || isOverlayMode(modeRef.current)) return;
+        e.preventDefault();
+        ctrlPasteRef.current();
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (inField) return;
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        if (isOverlayMode(modeRef.current)) return;
+        if (enterPasteRef.current()) e.preventDefault();
+        return;
+      }
       if (e.key === 'Delete') {
         if (modeRef.current === 'next' || isOverlayMode(modeRef.current)) return;
         e.preventDefault();
