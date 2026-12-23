@@ -950,6 +950,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
               <li>Ctrl + click on a rectangle chooses it for a pattern, or unchooses it, and switches to pattern mode.</li>
               <li>Shift + wheel, or a sideways trackpad swipe, moves along the rulers even over a rectangle, without changing its pitch.</li>
               <li>Ctrl + Z undoes the last change to the project, Ctrl + Y redoes it (z and y without Ctrl do the same).</li>
+              <li>Ctrl + C copies the chosen rectangles in pattern mode, otherwise the highlighted rectangle (not in next mode).</li>
             </ul>
           </>
         )}

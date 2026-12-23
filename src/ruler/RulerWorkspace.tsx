@@ -306,6 +306,7 @@ const OWN_TEMPO_FONT = '600 12px system-ui, sans-serif';
 /** The field for a segment's speed is at least this wide, even over a narrow segment. */
 const TEMPO_INPUT_MIN_WIDTH_PX = 56;
 const NOTHING_HIGHLIGHTED = 'No rectangle is highlighted: click one, or press h, j, k or l in depeche mode.';
+const NOTHING_CHOSEN = 'No rectangles are chosen: choose them with a, s or d first.';
 const NO_LANES = 'There are no lanes: create one with n in lane mode.';
 const NOTHING_COPIED = 'Nothing has been copied yet: copy a rectangle with c in depeche mode, or a pattern with c in pattern mode.';
 /** A segment's length is only shown if it fits between its lines with this much room on either side. */
@@ -1388,6 +1389,31 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     requestDraw();
   };
 
+  /** Copies the highlighted rectangle into the clipboard, as depeche mode's c and Ctrl+C do; warns if there is none. */
+  const copyHighlighted = () => {
+    const { blocks, highlightedId, laneRows } = layoutRef.current;
+    const laneIds = laneRows.map((row) => row.lane.id);
+    const block = blocks.find((b) => b.id === highlightedId);
+    const copied = block && copyPattern([block], new Set([block.id]), laneIds, chainsRef.current, block);
+    if (copied) takeClipboard(copied, laneIds);
+    else showWarning(NOTHING_HIGHLIGHTED);
+  };
+
+  /**
+   * Copies the chosen rectangles between the borders as a pattern into the clipboard, as pattern mode's c and Ctrl+C
+   * do, and lets them flash; false if none are chosen.
+   */
+  const copyChosen = (): boolean => {
+    const { laneIds, range, candidates } = patternChoice();
+    const pattern = range && copyPattern(candidates, patternRef.current.selection, laneIds, chainsRef.current, range);
+    if (!pattern) return false;
+    takeClipboard(pattern, laneIds);
+    patternFlashUntilRef.current = performance.now() + PATTERN_COPY_FLASH_MS;
+    window.setTimeout(requestDraw, PATTERN_COPY_FLASH_MS + 20);
+    requestDraw();
+    return true;
+  };
+
   /**
    * Copies the highlighted rectangle, shows the paste cursor and pastes, like pattern mode with its plain paste cursor;
    * or moves the highlight to the neighbouring block, scrolling it into view if it starts outside it. With nothing
@@ -1398,12 +1424,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     const { blocks, highlightedId, laneRows } = layoutRef.current;
     const laneIds = laneRows.map((row) => row.lane.id);
     const block = blocks.find((b) => b.id === highlightedId);
-    if (command.action === 'copy') {
-      const copied = block && copyPattern([block], new Set([block.id]), laneIds, chainsRef.current, block);
-      if (copied) takeClipboard(copied, laneIds);
-      else showWarning(NOTHING_HIGHLIGHTED);
-      return;
-    }
+    if (command.action === 'copy') return copyHighlighted();
     // The paste cursor starts at the highlighted block, or on the top lane at the left of the view.
     const origin = { x: block?.start ?? toWorld(viewRef.current, 0), top: block ? laneIds.indexOf(block.laneId) : 0 };
     if (pasteCommand(command, laneIds, origin)) return;
@@ -1691,18 +1712,16 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       const next = toggleGroup(current, ids);
       if (next.size === state.selection.size && [...next].every((id) => state.selection.has(id))) return;
       state.selection = next;
-    } else if (command.action === 'copy' || command.action === 'cut') {
+    } else if (command.action === 'copy') {
+      if (!copyChosen()) showWarning(NOTHING_CHOSEN);
+      return;
+    } else if (command.action === 'cut') {
       const pattern = range && copyPattern(candidates, state.selection, laneIds, chainsRef.current, range);
-      if (!pattern) return showWarning('No rectangles are chosen: choose them with a, s or d first.');
+      if (!pattern) return showWarning(NOTHING_CHOSEN);
       takeClipboard(pattern, laneIds);
-      if (command.action === 'cut') {
-        // The chosen rectangles go, and with them the choice.
-        removeBlocks(candidates.filter((b) => state.selection.has(b.id)).map((b) => b.id));
-        state.selection = new Set();
-      } else {
-        patternFlashUntilRef.current = performance.now() + PATTERN_COPY_FLASH_MS;
-        window.setTimeout(requestDraw, PATTERN_COPY_FLASH_MS + 20);
-      }
+      // The chosen rectangles go, and with them the choice.
+      removeBlocks(candidates.filter((b) => state.selection.has(b.id)).map((b) => b.id));
+      state.selection = new Set();
     } else {
       return;
     }
@@ -1849,9 +1868,18 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   const arrowKeyRef = useRef(arrowKey);
   arrowKeyRef.current = arrowKey;
 
+  /** Ctrl+C: in pattern mode the chosen rectangles, if any are chosen; otherwise the highlighted rectangle. */
+  const ctrlCopy = () => {
+    if (modeRef.current === 'pattern' && copyChosen()) return;
+    copyHighlighted();
+  };
+  const ctrlCopyRef = useRef(ctrlCopy);
+  ctrlCopyRef.current = ctrlCopy;
+
   // D deletes the highlighted block and R recreates its ruler, only in depeche mode and when the user isn't typing in
   // a text field. Del deletes the highlighted block in every mode but next mode, where the green line hides the
-  // highlight, and the overlay modes; the arrow keys work in every mode but the overlay modes (see arrowKey).
+  // highlight, and the overlay modes; the arrow keys work in every mode but the overlay modes (see arrowKey). Ctrl+C
+  // (Cmd+C) copies in the same modes as Del (see ctrlCopy), unless text is selected, which the browser then copies.
   // Described in the help (modes.ts).
   useEffect(() => {
     const directions: Record<string, Direction> = {
@@ -1862,8 +1890,16 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     };
     const onKeyDown = (e: KeyboardEvent) => {
       const { highlightedId } = layoutRef.current;
+      const inField = !!(e.target as Element).closest?.('input, textarea, select, [contenteditable="true"]');
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.isComposing && e.key.toLowerCase() === 'c') {
+        if (inField || modeRef.current === 'next' || isOverlayMode(modeRef.current)) return;
+        if (window.getSelection()?.toString()) return;
+        e.preventDefault();
+        ctrlCopyRef.current();
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if ((e.target as Element).closest?.('input, textarea, select')) return;
+      if (inField) return;
       if (e.key === 'Delete') {
         if (modeRef.current === 'next' || isOverlayMode(modeRef.current)) return;
         e.preventDefault();

@@ -207,7 +207,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
       key: 'c',
       command: { action: 'copy' }, brief: 'copy the rectangle',
       description:
-        'copy the highlighted rectangle with its content, its length and the rulers its edges lie on, into the clipboard, which c in pattern mode copies into too; it replaces what was copied before, and stays also in other worksheets',
+        'copy the highlighted rectangle with its content, its length and the rulers its edges lie on, into the clipboard, which c in pattern mode copies into too; it replaces what was copied before, and stays also in other worksheets. Ctrl+C does the same',
     },
     {
       key: 'p',
@@ -307,7 +307,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
       key: 'c',
       command: { action: 'copy' }, brief: 'copy the chosen',
       description:
-        'copy the chosen rectangles as a pattern, as wide as between the borders, into the clipboard, which c in depeche mode copies into too. It stays as it was copied, whatever happens to the lanes and rectangles afterwards, until something else is copied, also after leaving pattern mode and in other worksheets',
+        'copy the chosen rectangles as a pattern, as wide as between the borders, into the clipboard, which c in depeche mode copies into too. It stays as it was copied, whatever happens to the lanes and rectangles afterwards, until something else is copied, also after leaving pattern mode and in other worksheets. Ctrl+C does the same, or copies the highlighted rectangle if none are chosen',
     },
     {
       key: 'x',
@@ -430,6 +430,11 @@ export const EVERYWHERE_KEYS: KeyHelp[] = [
   {
     keys: 'Del', brief: 'delete the rectangle (not in next mode)',
     description: 'delete the highlighted rectangle, in every mode but next mode; z brings it back. It does nothing in a text field or while a box is over the work',
+  },
+  {
+    keys: 'Ctrl+C', brief: 'copy (not in next mode)',
+    description:
+      "copy into the clipboard, as c does: in pattern mode the chosen rectangles as a pattern, or the highlighted rectangle if none are chosen; in the other modes the highlighted rectangle, also if rectangles are still chosen from pattern mode. It does nothing in next mode. In a text field, in a box over the work, or with text selected, it copies text as usual. The clipboard is the app's own: v pastes it, Ctrl+V doesn't. Cmd+C on a Mac",
   },
   {
     keys: 'Ctrl+click', brief: 'choose the rectangle (pattern mode)',
