@@ -8,6 +8,11 @@
  * descriptions; the cheat sheet (cheatsheet.ts) is made from the short texts ("brief") and MODE_BRIEFS. Keys that
  * work in (almost) every mode and aren't mode commands are in EVERYWHERE_KEYS. Keep all of them in step with the code
  * when keys change.
+ *
+ * The modes are one of two control languages; the other is the mouse, the tool bar and familiar key combinations
+ * (Ctrl+C, Del, the arrow keys, Shift+drag, …), listed in EVERYWHERE_KEYS and the tool bar's tips. Both work on the
+ * same state and together cover the whole app. The What page (assets/what.md, "Two ways to control Système D")
+ * describes them for users.
  */
 
 import { DRUMS, type Drum } from './drums';

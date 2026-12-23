@@ -72,6 +72,15 @@ Each worksheet is exported on its own, as MIDI files or as a LilyPond score.
 
 Every change to the work can be undone: to rectangles, rulers, lanes, segment lines, the BPM lane, worksheets and the BPM. There is one history for the whole project. Press z, or Ctrl+Z outside a text field, in any mode to undo the last change, and y, or Ctrl+Y, to redo it. If the change was made in another worksheet, that worksheet is shown. Undo also puts the highlight back where it was, and the green line of next mode or a paste cursor, if one is shown. One step is what one key, one click or drag, or one visit to a text field changed. Selecting rulers or lanes, choosing rectangles in pattern mode, moving cursors or borders, scrolling and zooming, and the settings of the tool bar (Loop, Segmentation, BPM lane, placement) are not steps, even though the selected ruler, the borders, the view and the settings are saved. The history starts afresh when a project is opened or started over, and is not saved.
 
+## Two ways to control Système D
+
+Système D has two control languages. They work on the same state, for example the highlight, the clipboard and the paste cursor, so you can mix them freely, even within one task.
+
+- **With the mouse, the tool bar and familiar key combinations** such as Ctrl+C, Ctrl+V, Ctrl+Z, Del, Enter and the arrow keys. This language covers the most important functions, although some of its gestures have meanings of their own here: for example, the wheel over a rectangle changes its pitch, and Shift+drag moves it.
+- **With modes**, using mainly letter and digit keys, with bindings partly borrowed from the vi editor (see below). This language is meant to control the whole app from the keyboard.
+
+The two overlap widely. Neither covers everything on its own yet, but together they do: some things can only be done with the keys of a mode, others only with the mouse or the tool bar. Some commands of the first language switch the mode for you, for example Ctrl+click switches to pattern mode. And a letter typed outside a text field is always a command of the current mode.
+
 ## Modes
 
 Modes decide what the keys do. You switch modes by typing "m" and then the mode's key, for example "m h" for the overview of all keys. The current mode is always shown in the Mode field of the tool bar.
@@ -84,6 +93,7 @@ Modes decide what the keys do. You switch modes by typing "m" and then the mode'
 - **m l, lane**: create, remove, select and move lanes.
 - **m r, ruler**: select rulers, and derive, remove and move sub-rulers.
 - **m b, border**: show and move the borders.
+- **m f, focus**: move the view along the rulers and zoom it in and out.
 - **m t, transport**: play, stop and loop.
 - **m s, sheet**: create, copy, rename, delete and go to worksheets.
 - **m h, m a, m y, m w**: the overview of the keys, and the texts about Système D, why to use it, and what is in it.
