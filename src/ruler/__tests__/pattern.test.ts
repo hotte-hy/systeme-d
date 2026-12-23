@@ -7,6 +7,8 @@ import {
   copyPattern,
   cursorAfter,
   cursorGrid,
+  moveContext,
+  moveCursorX,
   pasteBox,
   placeRectangles,
   type Pattern,
@@ -220,6 +222,14 @@ describe('placements', () => {
     const placed = place(triplets, 2, context('exact', E));
     expect(allOnLines(placed)).toBe(true);
     expect(placed.every((r) => r.startChain === T && r.endChain === T)).toBe(true);
+  });
+
+  it('moving: exact steps by the rulers’ period, the other placements place freely on the selected ruler', () => {
+    expect(moveContext(context('quantized', E)).placement).toBe('free');
+    expect(moveContext(context('exact', E)).placement).toBe('exact');
+    expect(moveCursorX(triplets, context('scaled', E), 1.7)).toBeCloseTo(1.5);
+    expect(moveCursorX(triplets, context('exact', E), 1.7)).toBeCloseTo(1 + commonPeriod([T]) * Math.round(0.7 / commonPeriod([T])));
+    expect(moveCursorX(triplets, context('free', E), -3)).toBe(1);
   });
 
   it('free: the cursor is on the selected ruler, lengths stay, and edges off their lines change ruler', () => {

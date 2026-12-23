@@ -270,6 +270,15 @@ export function firstCursorX(pattern: Pattern, context: PlacementContext, x: num
   return lineAtOrAfter(cursorGrid(pattern, context), Math.max(FIRST_MARK, x + lead));
 }
 
+/** Shift + drag's placement: exact stays exact; the others place freely, so that the rectangle keeps its length. */
+export const moveContext = (context: PlacementContext): PlacementContext =>
+  context.placement === 'exact' ? context : { ...context, placement: 'free' };
+
+/** Where Shift + drag puts the pattern of a rectangle for x: the nearest place of its cursor's lines (see moveContext). */
+export function moveCursorX(pattern: Pattern, context: PlacementContext, x: number): number {
+  return nearestLine(cursorGrid(pattern, moveContext(context)), x);
+}
+
 /** Where the cursor goes after pasting at x: the first place at which the pattern starts where it ended. */
 export function cursorAfter(pattern: Pattern, context: PlacementContext, x: number): number {
   return firstCursorX(pattern, context, pasteBox(pattern, context, x).end);

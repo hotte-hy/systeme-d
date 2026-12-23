@@ -17,6 +17,11 @@ interface BlockDrawingOptions {
   onHighlight: (id: number) => void;
   /** Called when an existing block is left-clicked with Ctrl (or Cmd on a Mac) held. */
   onChoose: (id: number) => void;
+  /** Shift + drag on a block: the drag got past a click, at this world x; then it goes on, ends or is cancelled. */
+  onMoveStart: (id: number, worldX: number) => void;
+  onMoveTo: (worldX: number) => void;
+  onMoveEnd: () => void;
+  onMoveCancel: () => void;
   /** Rolling the wheel over a block changes its pitch by this many semitones (positive = up). */
   onPitchStep: (id: number, semitones: number) => void;
   /** The left button went down on a block, and up again (or the press was cancelled). */
@@ -35,7 +40,8 @@ const WHEEL_LINE_PX = 100 / 3;
 
 /**
  * Left press in a lane creates a block over the interval of the selected ruler above the pointer;
- * dragging extends it interval by interval. Left click on a block highlights it; with Ctrl or Cmd it chooses it.
+ * dragging extends it interval by interval. Left click on a block highlights it; with Ctrl or Cmd it chooses it;
+ * Shift + drag moves it along its lane.
  * Rolling the wheel over a block highlights it and moves its pitch up or down.
  */
 export function useBlockDrawing(targetRef: RefObject<HTMLElement>, options: BlockDrawingOptions): void {
@@ -53,6 +59,8 @@ export function useBlockDrawing(targetRef: RefObject<HTMLElement>, options: Bloc
       anchor: number;
       free: { min: number; max: number };
     } | null = null;
+    /** A Shift press on a block, with where it went down; started once it was dragged further than a click. */
+    let moving: { pointerId: number; x: number; y: number; started: boolean; blockId: number } | null = null;
     /** The pointer holding down a block, which sounds until it is released. */
     let pressing: number | null = null;
     /** A press where no block fits, with where it went down: released there, it was a click and is refused. */
@@ -80,6 +88,15 @@ export function useBlockDrawing(targetRef: RefObject<HTMLElement>, options: Bloc
       }
       const hit = laneAt(x, y);
       if (!hit) return;
+      // Shift + press on a block highlights it, silently; dragging it then moves it along its lane.
+      const shifted = e.shiftKey ? blockAt(blocks(), hit.laneId, hit.worldX) : undefined;
+      if (shifted) {
+        e.stopPropagation();
+        onHighlight(shifted.id);
+        moving = { pointerId: e.pointerId, x, y, started: false, blockId: shifted.id };
+        target.setPointerCapture(e.pointerId);
+        return;
+      }
       // A press on an existing block highlights it and lets it sound until the button is released.
       const existing = blockAt(blocks(), hit.laneId, hit.worldX);
       if (existing) {
@@ -106,6 +123,17 @@ export function useBlockDrawing(targetRef: RefObject<HTMLElement>, options: Bloc
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (moving && e.pointerId === moving.pointerId) {
+        const { x, y } = localPosition(e);
+        const { worldX, onMoveStart, onMoveTo } = optionsRef.current;
+        if (!moving.started) {
+          if (Math.hypot(x - moving.x, y - moving.y) < CLICK_SLOP_PX) return;
+          moving.started = true;
+          onMoveStart(moving.blockId, worldX(moving.x));
+        }
+        onMoveTo(worldX(x));
+        return;
+      }
       if (!drawing || e.pointerId !== drawing.pointerId) return;
       const { worldX, onResize } = optionsRef.current;
       const current = intervalIndex(drawing.grid, worldX(localPosition(e).x));
@@ -113,6 +141,13 @@ export function useBlockDrawing(targetRef: RefObject<HTMLElement>, options: Bloc
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      if (moving && e.pointerId === moving.pointerId) {
+        if (moving.started) {
+          if (e.type === 'pointerup') optionsRef.current.onMoveEnd();
+          else optionsRef.current.onMoveCancel();
+        }
+        moving = null;
+      }
       if (drawing && e.pointerId === drawing.pointerId) drawing = null;
       if (refused && e.pointerId === refused.pointerId) {
         const { x, y } = localPosition(e);

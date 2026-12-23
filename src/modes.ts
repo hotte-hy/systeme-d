@@ -442,6 +442,11 @@ export const EVERYWHERE_KEYS: KeyHelp[] = [
       "copy into the clipboard, as c does: in pattern mode the chosen rectangles as a pattern, or the highlighted rectangle if none are chosen; in the other modes the highlighted rectangle, also if rectangles are still chosen from pattern mode. It does nothing in next mode. In a text field, in a box over the work, or with text selected, it copies text as usual. The clipboard is the app's own: p pastes it, Ctrl+V doesn't. Cmd+C on a Mac",
   },
   {
+    keys: 'Shift+drag', brief: 'move the rectangle along its lane',
+    description:
+      "drag a rectangle with Shift held to move it along its lane; a paste cursor shows where it goes, green where the space is free (its own place counts as free) and red where another rectangle is in the way. Releasing the button moves it there if the cursor is green; if it is red, it stays and a warning says so. In Exact placement it only stops where its edges land on lines of their own rulers; in the other placements on the lines of the selected ruler, keeping its length. It keeps its content, and z moves it back. Shift+click alone just highlights it",
+  },
+  {
     keys: 'Ctrl+click', brief: 'choose the rectangle (pattern mode)',
     description:
       "choose the clicked rectangle for a pattern, or unchoose it if it is chosen, as d does in pattern mode; from another mode it switches to pattern mode first. The select cursor goes onto it, so it is highlighted, also after the last chosen one is unchosen. Only rectangles wholly between the borders can be chosen. Cmd+click on a Mac",

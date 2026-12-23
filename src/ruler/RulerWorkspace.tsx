@@ -95,6 +95,8 @@ import {
   pastedRectangles,
   cursorAfter,
   cursorGrid,
+  moveContext,
+  moveCursorX,
   firstCursorX,
   pasteBox,
   placeRectangles,
@@ -465,6 +467,11 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     state.cursor = cursor;
     return { laneIds, range, candidates, cursor };
   };
+  /**
+   * Shift + drag moving a block along its lane: the block, the pattern of it alone, where on it it was grabbed, its
+   * lane's index, and where the pattern would go now; null while no block is being moved.
+   */
+  const moveRef = useRef<{ blockId: number; pattern: Pattern; grab: number; top: number; x: number } | null>(null);
   /** The paste cursor of depeche and pattern mode, shown with v; null while hidden. */
   const pasteRef = useRef<PasteCursor | null>(null);
   /**
@@ -501,6 +508,25 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     const trimmed = kind === 'trim' ? trimmedBlocks(blocks, pattern, laneIds, cursor, context) : [];
     const box = pasteBox(pattern, context, cursor.x);
     return { cursor, pattern, rows, free, kind, rectangles, put, overwritten, trimmed, dropped, box };
+  };
+  /**
+   * Where Shift + drag would put the block: its row, the box, the block placed there and whether the place is free,
+   * the block's own place counting as free; undefined while no block is being moved.
+   */
+  const movePlace = () => {
+    const move = moveRef.current;
+    if (!move) return undefined;
+    const { laneRows, blocks } = layoutRef.current;
+    const laneIds = laneRows.map((row) => row.lane.id);
+    const block = blocks.find((b) => b.id === move.blockId);
+    const row = laneRows[move.top];
+    if (!block || !row) return undefined;
+    const context = moveContext(placementContext());
+    const cursor = { top: move.top, x: move.x };
+    const others = blocks.filter((b) => b.id !== move.blockId);
+    const placed = placeRectangles(move.pattern, laneIds, cursor, context)[0];
+    const free = pasteSpaceFree(others, move.pattern, laneIds, cursor, context);
+    return { block, row, placed, free, box: pasteBox(move.pattern, context, move.x) };
   };
   const sizeRef = useRef({ width: 0, height: 0 });
   const frameRef = useRef(0);
@@ -899,14 +925,14 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     // rectangles it would put are outlined in it. The integrating and overwriting ones are only outlined, dashed,
     // and colour each rectangle instead: green where it goes, red where it overlaps a rectangle, which when
     // overwriting is the existing rectangle, as that is deleted.
+    const colours = (ok: boolean) => {
+      ctx.fillStyle = style.getPropertyValue(ok ? '--paste-free-fill' : '--paste-taken-fill').trim() || 'transparent';
+      ctx.strokeStyle = style.getPropertyValue(ok ? '--border-line' : '--cursor').trim() || ink;
+    };
     const pastePlace = pasteCursorPlace();
     if (pastePlace) {
       const { rows, free, kind, rectangles, overwritten, dropped, box } = pastePlace;
       const integrate = kind !== 'whole';
-      const colours = (ok: boolean) => {
-        ctx.fillStyle = style.getPropertyValue(ok ? '--paste-free-fill' : '--paste-taken-fill').trim() || 'transparent';
-        ctx.strokeStyle = style.getPropertyValue(ok ? '--border-line' : '--cursor').trim() || ink;
-      };
       colours(free);
       if (integrate) {
         ctx.fillStyle = 'transparent';
@@ -936,6 +962,14 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
         if (row) drawBlock(ctx, viewRef.current, row.top, LANE_HEIGHT_PX, r.start, r.end, '', ink);
       }
       ctx.setLineDash([]);
+    }
+    // Shift + drag's cursor: where the moved block would go on its lane, green if free, red if not.
+    const moving = movePlace();
+    if (moving) {
+      colours(moving.free);
+      ctx.lineWidth = SELECTED_LINE_WIDTH;
+      drawBlock(ctx, viewRef.current, moving.row.top, LANE_HEIGHT_PX, moving.box.start, moving.box.end, '', ink);
+      ctx.lineWidth = 1;
     }
     const lineRow = hideHighlight ?laneRows.find((row) => row.lane.id === line.laneId) : undefined;
     if (lineRow) {
@@ -2129,6 +2163,37 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       }
     },
     onChoose: chooseClicked,
+    onMoveStart: (id, worldX) => {
+      const { blocks, laneRows } = layoutRef.current;
+      const block = blocks.find((b) => b.id === id);
+      const laneIds = laneRows.map((row) => row.lane.id);
+      const pattern = block && copyPattern([block], new Set([id]), laneIds, chainsRef.current, block);
+      if (!block || !pattern) return;
+      moveRef.current = { blockId: id, pattern: { ...pattern, topLane: 0, lanes: 1 }, grab: worldX - block.start, top: laneIds.indexOf(block.laneId), x: block.start };
+      requestDraw();
+    },
+    onMoveTo: (worldX) => {
+      const move = moveRef.current;
+      if (!move) return;
+      move.x = moveCursorX(move.pattern, placementContext(), worldX - move.grab);
+      requestDraw();
+    },
+    onMoveEnd: () => {
+      const place = movePlace();
+      moveRef.current = null;
+      requestDraw();
+      if (!place?.placed) return;
+      const { block, placed, free } = place;
+      if (!free) return showWarning("The rectangle can't go there: another rectangle is in the way.");
+      if (Math.abs(placed.start - block.start) < 1e-9 && Math.abs(placed.end - block.end) < 1e-9) return;
+      const startChainId = poolChain(placed.startChain);
+      const endChainId = poolChain(placed.endChain);
+      setBlocks((current) => current.map((b) => (b.id === block.id ? { ...b, start: placed.start, end: placed.end, startChainId, endChainId } : b)));
+    },
+    onMoveCancel: () => {
+      moveRef.current = null;
+      requestDraw();
+    },
     onPressStart: (id) => startAudition(id, 'press'),
     onPressEnd: endPress,
     onWheelOver: (id) => startAudition(id, 'wheel'),

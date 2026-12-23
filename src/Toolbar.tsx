@@ -947,6 +947,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             <ul className="hint">
               <li>Ctrl + wheel, or pinch on a trackpad, zooms at the mouse pointer.</li>
               <li>Ctrl + drag on a sub-ruler moves it, with the rulers derived from it, against its parent.</li>
+              <li>Shift + drag on a rectangle moves it along its lane, if the paste cursor shown is green when the button is released.</li>
               <li>Ctrl + click on a rectangle chooses it for a pattern, or unchooses it, and switches to pattern mode.</li>
               <li>Shift + wheel, or a sideways trackpad swipe, moves along the rulers even over a rectangle, without changing its pitch.</li>
               <li>Ctrl + Z undoes the last change to the project, Ctrl + Y redoes it (z and y without Ctrl do the same).</li>
