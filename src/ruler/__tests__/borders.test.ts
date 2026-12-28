@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveBorder, placeBorders } from '../borders';
+import { dragBorder, moveBorder, placeBorders } from '../borders';
 
 /** A ruler with marks at 1.5, 2, 2.5, … and one with marks at whole numbers. */
 const half = { origin: 1.5, interval: 0.5 };
@@ -33,5 +33,39 @@ describe('borders', () => {
     const borders = { left: 2, right: 3.5 };
     expect(moveBorder(borders, whole, 'right', -1).right).toBe(3);
     expect(moveBorder(borders, whole, 'right', 2).right).toBe(5);
+  });
+});
+
+describe('dragging a border', () => {
+  const borders = { left: 1.5, right: 3.5 };
+
+  it('puts it on the mark nearest the pointer', () => {
+    expect(dragBorder(borders, half, 'left', 2.2)).toEqual({ left: 2, right: 3.5 });
+    expect(dragBorder(borders, half, 'right', 4.3)).toEqual({ left: 1.5, right: 4.5 });
+    expect(dragBorder(borders, whole, 'right', 5.4)).toEqual({ left: 1.5, right: 5 });
+  });
+
+  it('stops it on the last mark before the other border', () => {
+    expect(dragBorder(borders, half, 'left', 3.6)).toEqual({ left: 3, right: 3.5 });
+    expect(dragBorder(borders, half, 'left', 9)).toEqual({ left: 3, right: 3.5 });
+    expect(dragBorder(borders, half, 'right', 0)).toEqual({ left: 1.5, right: 2 });
+    // The other border between marks: the last whole mark before 3.5 is 3, the first after 1.5 is 2.
+    expect(dragBorder(borders, whole, 'left', 7)).toEqual({ left: 3, right: 3.5 });
+    expect(dragBorder(borders, whole, 'right', -4)).toEqual({ left: 1.5, right: 2 });
+  });
+
+  it('follows the pointer back from there', () => {
+    const stopped = dragBorder(borders, half, 'left', 9);
+    expect(dragBorder(stopped, half, 'left', 2.4)).toEqual({ left: 2.5, right: 3.5 });
+  });
+
+  it('leaves it where it is with no mark between the borders', () => {
+    const close = { left: 2.2, right: 2.8 };
+    expect(dragBorder(close, whole, 'left', 5)).toBe(close);
+    expect(dragBorder(close, whole, 'right', 0)).toBe(close);
+  });
+
+  it('leaves the borders as they are when the mark is where the border already is', () => {
+    expect(dragBorder(borders, half, 'left', 1.6)).toBe(borders);
   });
 });

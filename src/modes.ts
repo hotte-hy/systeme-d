@@ -474,6 +474,11 @@ export const EVERYWHERE_KEYS: KeyHelp[] = [
       "choose the clicked rectangle for a pattern, or unchoose it if it is chosen, as d does in pattern mode; from another mode it switches to pattern mode first. The select cursor goes onto it, so it is highlighted, also after the last chosen one is unchosen. Only rectangles wholly between the borders can be chosen. Cmd+click on a Mac",
   },
   {
+    keys: 'Drag a handle', brief: 'move a border',
+    description:
+      "while the borders are shown, drag the circle on a border, between the rulers and the lanes, to move the border along the marks of the selected ruler, in any mode. It stops on the last mark before the other border, so the left border always stays left of the right one. Borders aren't part of undo",
+  },
+  {
     keys: 'Mouse over', brief: 'rectangle info',
     description:
       'with the mouse pointer on a rectangle, the help window shows its ruler as m:n against the main ruler with its offset from mark 1 (for each edge if they are on different rulers), its length in main-ruler intervals, and its pitch, chord, X-SAMPA and lyric; "–" for an empty field. When the pointer leaves the rectangle, the help window shows what it showed before',
@@ -492,7 +497,7 @@ const OTHER_KEYS: Partial<Record<Mode, KeyHelp[]>> = {
     {
       keys: 'm b', brief: 'show the borders',
       description:
-        'if the borders are hidden, puts the left one on the leftmost mark in view and the right one on the mark nearest the middle of the selected ruler. A border stays where it is when another ruler is selected, or a ruler is changed or removed; from between two marks of the selected ruler, its first step goes to the neighbouring mark',
+        'if the borders are hidden, puts the left one on the leftmost mark in view and the right one on the mark nearest the middle of the selected ruler. A border stays where it is when another ruler is selected, or a ruler is changed or removed; from between two marks of the selected ruler, its first step goes to the neighbouring mark. With the mouse, drag the circle on a border, between the rulers and the lanes',
     },
   ],
   next: [

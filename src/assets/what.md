@@ -57,7 +57,7 @@ There is one clipboard: c in depeche mode copies the highlighted rectangle into 
 
 ## Borders and the playhead
 
-Two green borders can mark an interval of the worksheet. They appear when you enter border mode, on marks of the selected ruler in view, and r in border mode hides them. Playback, looping and pattern mode work between the borders while they are visible. They are saved with the worksheet.
+Two green borders can mark an interval of the worksheet. They appear when you enter border mode, on marks of the selected ruler in view, and r in border mode hides them. Move them with the keys of border mode or, in any mode, by dragging the circle on a border, between the rulers and the lanes; either way a border goes onto marks of the selected ruler and never onto or past the other one. Playback, looping and pattern mode work between the borders while they are visible. They are saved with the worksheet.
 
 Without borders, playback runs from mark 1 of the main ruler to the end of the last rectangle. The playhead shows where playback is. When you stop playback in transport mode, the playhead stays as a dashed line, and playing goes on from there; r puts it back at the start, and leaving transport mode lets it go. With Loop on, playback starts again at the start when it reaches the end.
 

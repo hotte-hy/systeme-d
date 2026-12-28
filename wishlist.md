@@ -1,5 +1,15 @@
 # Wishlist
 
+## Random ideas
+
+1. Introduce an input line at the top of the tool bar, where patterns can be types in a sysd pattern language.
+   They can be stored in a list (that is browsable in the input line). Any defined pattern can be pasted
+   using one of the paste cursors in paste mode.
+
+## Improvements suggested by users
+
+1. When in one of the help pages, let mouse click outside the page go back to the previous mode.
+
 ## Improvements to the two control languages
 
 Système D has two control languages:
@@ -14,10 +24,10 @@ The items are ordered by how much they help, most important first.
 
 1. **Worksheets:** add a worksheet list to the toolbar (a drop-down of the worksheets) and a "Delete sheet" button.
    Today there is no mouse way to go to another worksheet or to delete one; only m s g and m s d do it.
-2. **Borders:** add a mouse way to set the borders. For example, Alt+drag along the rulers could set both borders,
-   and dragging a border could move it. Today only border mode sets them, so Ctrl+click, which only chooses
-   rectangles between the borders, mostly ends in a warning for standard users. Loop playback between the borders
-   has the same gap.
+2. **Borders:** add a mouse way to show the borders. For example, Alt+drag along the rulers could set both borders.
+   Dragging a border's handle already moves it, but only border mode shows the borders, so Ctrl+click, which only
+   chooses rectangles between the borders, mostly ends in a warning for standard users. Loop playback between the
+   borders has the same gap.
 3. **Lanes:** add a delete button next to each lane name, and let a drag on a lane name reorder the lanes. Today only
    lane mode r, j and k do it.
 4. **Esc:** let Esc hide the paste cursor and unchoose the chosen rectangles, in every mode. Esc is the universal

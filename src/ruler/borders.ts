@@ -42,3 +42,28 @@ export function moveBorder(borders: Borders, ruler: Grid, side: BorderSide, offs
   if (side === 'left' ? moved >= borders.right - tolerance : moved <= borders.left + tolerance) return borders;
   return { ...borders, [side]: moved };
 }
+
+/**
+ * Puts one border on the mark of the given ruler nearest world position x, as dragging its handle does. Neither
+ * border gets onto or past the other: there the border stops on the last mark before it, and if no mark is left
+ * between them (or only one behind where it is), it stays where it is.
+ */
+export function dragBorder(borders: Borders, ruler: Grid, side: BorderSide, x: number): Borders {
+  const nearest = Math.round((x - ruler.origin) / ruler.interval);
+  let mark: number;
+  if (side === 'left') {
+    const last = Math.ceil((borders.right - ruler.origin) / ruler.interval - EPSILON) - 1;
+    mark = Math.min(nearest, last);
+  } else {
+    const first = Math.floor((borders.left - ruler.origin) / ruler.interval + EPSILON) + 1;
+    mark = Math.max(nearest, first);
+  }
+  const moved = markX(ruler, mark);
+  const tolerance = EPSILON * ruler.interval;
+  if (side === 'left' ? moved >= borders.right - tolerance : moved <= borders.left + tolerance) return borders;
+  if (Math.abs(moved - borders[side]) <= tolerance) return borders;
+  // Stopped before the other border, it doesn't go back the other way, e.g. from between two marks.
+  const stopped = mark !== nearest;
+  if (stopped && (side === 'left' ? moved < borders.left : moved > borders.right)) return borders;
+  return { ...borders, [side]: moved };
+}

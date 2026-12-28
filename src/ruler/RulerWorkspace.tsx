@@ -1,4 +1,4 @@
-import { forwardRef, Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, Fragment, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { showRectangleInfo, showWarning } from '../hoverHelp';
 import { chainGrid, chainOf, findChain, mergeChain, pruneChains, type PooledChain, type RulerChain } from './chains';
 import { drawBlock, drawLane, drawMainRuler, drawSubRuler } from './drawRuler';
@@ -50,6 +50,7 @@ import {
   type StoredLane,
 } from './lanes';
 import {
+  borderHandleY,
   connectorPath,
   CONTROL_SIZE_PX,
   DELETE_BUTTON_RIGHT_PX,
@@ -81,7 +82,7 @@ import {
 } from './worksheets';
 import { moveRuler, neighbourRuler, removeRulerTree, rulerAfterRemoval } from './rulerTree';
 import { isOverlayMode, type Command, type Mode } from '../modes';
-import { moveBorder, placeBorders, type Borders } from './borders';
+import { dragBorder, moveBorder, placeBorders, type BorderSide, type Borders } from './borders';
 import {
   copyPattern,
   cursorOn,
@@ -396,6 +397,9 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   const viewRef = useRef<View>(initialState ? initialSheet.view : INITIAL_VIEW);
   /** The borders of border mode, or null while hidden; they stay where they were put when the rulers change. */
   const bordersRef = useRef<Borders | null>(null);
+  /** The handles on the borders, placed by draw; and the border whose handle is being dragged, with its pointer. */
+  const handleRefs = { left: useRef<HTMLButtonElement>(null), right: useRef<HTMLButtonElement>(null) };
+  const handleDragRef = useRef<{ side: BorderSide; pointerId: number } | null>(null);
   const layoutRef = useRef({ rows, gutter, laneRows, tempoRow, blocks, highlightedId });
   /** The chain of the selected ruler (the empty chain of the main ruler); undefined only if the rulers have no selection, which shouldn't happen. */
   const selectedChain = () => {
@@ -1025,6 +1029,18 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       }
       ctx.stroke();
     }
+    // Each border has a handle between the rulers and the lanes, while it is within the rulers' width.
+    for (const side of ['left', 'right'] as const) {
+      const handle = handleRefs[side].current;
+      if (!handle) continue;
+      const x = borders ? Math.round(toScreen(viewRef.current, borders[side])) : -1;
+      const shown = borders !== null && x >= 0 && x <= rulerWidth;
+      handle.style.display = shown ? '' : 'none';
+      if (shown) {
+        handle.style.left = `${gutter + x}px`;
+        handle.style.top = `${borderHandleY(rows)}px`;
+      }
+    }
 
     // The playback cursor runs across the rulers and the lanes; a stopped playhead is dashed.
     const cursorX = playbackRef.current?.x ?? playheadRef.current;
@@ -1378,6 +1394,24 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     }
     onChangeRef.current?.();
     requestDraw();
+  };
+
+  /** Dragging a border's handle puts the border on the mark of the selected ruler nearest the pointer. */
+  const onHandleMove = (e: ReactPointerEvent) => {
+    const drag = handleDragRef.current;
+    const borders = bordersRef.current;
+    const row = selectedRulerRow();
+    const container = containerRef.current;
+    if (!drag || e.pointerId !== drag.pointerId || !borders || !row || !container) return;
+    const x = e.clientX - container.getBoundingClientRect().left - layoutRef.current.gutter;
+    const moved = dragBorder(borders, row, drag.side, toWorld(viewRef.current, x));
+    if (moved === borders) return;
+    bordersRef.current = moved;
+    onChangeRef.current?.();
+    requestDraw();
+  };
+  const onHandleUp = (e: ReactPointerEvent) => {
+    if (handleDragRef.current?.pointerId === e.pointerId) handleDragRef.current = null;
   };
 
   /** Where transport mode starts: the left border if the borders are visible, else mark 1 of the main ruler. */
@@ -2634,6 +2668,28 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
             +
           </button>
         </Fragment>
+      ))}
+      {(['left', 'right'] as const).map((side) => (
+        <button
+          key={side}
+          ref={handleRefs[side]}
+          type="button"
+          tabIndex={-1}
+          className="border-handle"
+          style={{ display: 'none' }}
+          data-help={`Drag to move the ${side} border along the marks of the selected ruler`}
+          aria-label={`Move the ${side} border`}
+          onMouseDown={(e) => e.preventDefault()}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            handleDragRef.current = { side, pointerId: e.pointerId };
+          }}
+          onPointerMove={onHandleMove}
+          onPointerUp={onHandleUp}
+          onPointerCancel={onHandleUp}
+        />
       ))}
       {laneRows.map(({ lane, top }) => (
         <input
