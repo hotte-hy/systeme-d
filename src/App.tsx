@@ -74,6 +74,7 @@ export function App() {
   const bpmRef = useRef(bpm);
   bpmRef.current = bpm;
   const [playing, setPlaying] = useState(false);
+  const [bordersShown, setBordersShown] = useState(false);
   const [loop, setLoop] = useState(restored?.settings.loop ?? DEFAULT_SETTINGS.loop);
   const [segmentation, setSegmentation] = useState(restored?.settings.segmentation ?? DEFAULT_SETTINGS.segmentation);
   const [bpmLane, setBpmLane] = useState(restored?.settings.bpmLane ?? DEFAULT_SETTINGS.bpmLane);
@@ -251,6 +252,7 @@ export function App() {
         bpmLane={bpmLane}
         placement={placement}
         onPlayingChange={setPlaying}
+        onBordersShownChange={setBordersShown}
         onWorksheetsChange={(list, id) => {
           setWorksheets(list);
           setSheetId(id);
@@ -275,6 +277,8 @@ export function App() {
         playing={playing}
         onPlay={(mark) => workspaceRef.current?.play(mark)}
         onStop={() => workspaceRef.current?.stop()}
+        bordersShown={bordersShown}
+        onToggleBorders={() => workspaceRef.current?.toggleBorders()}
         loop={loop}
         onLoopChange={setLoop}
         placement={placement}

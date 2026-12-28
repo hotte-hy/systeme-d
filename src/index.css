@@ -230,12 +230,13 @@ input.ratio-label:focus {
 }
 
 /*
- * The controls: a column of row labels (Misc, Rectangles, Lanes, Sheet, Project), then 20 equal columns, so that
- * every row ends at the same place; a control takes 4 columns in a row of five and 5 in a row of four.
+ * The controls: a column of row labels (Misc, Rectangles, Lanes, Sheet, Project), then 60 equal columns, so that
+ * every row ends at the same place; a control takes 12 columns in a row of five (span-4, named after the former grid
+ * of 20), 15 in a row of four (span-5), and 10 in Misc's row of six (span-misc).
  */
 .toolbar-grid {
   display: grid;
-  grid-template-columns: max-content repeat(20, minmax(0, 1fr));
+  grid-template-columns: max-content repeat(60, minmax(0, 1fr));
   align-items: center;
   gap: 6px 12px;
   min-width: 0;
@@ -248,11 +249,15 @@ input.ratio-label:focus {
 }
 
 .toolbar-cell.span-4 {
-  grid-column: span 4;
+  grid-column: span 12;
 }
 
 .toolbar-cell.span-5 {
-  grid-column: span 5;
+  grid-column: span 15;
+}
+
+.toolbar-cell.span-misc {
+  grid-column: span 10;
 }
 
 /* A field fills its cell; its label keeps its length. */

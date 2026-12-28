@@ -52,6 +52,7 @@ import {
 import {
   borderHandleY,
   connectorPath,
+  lanesAreaTop,
   CONTROL_SIZE_PX,
   DELETE_BUTTON_RIGHT_PX,
   GUTTER_PADDING_PX,
@@ -82,7 +83,7 @@ import {
 } from './worksheets';
 import { moveRuler, neighbourRuler, removeRulerTree, rulerAfterRemoval } from './rulerTree';
 import { isOverlayMode, type Command, type Mode } from '../modes';
-import { dragBorder, moveBorder, placeBorders, type BorderSide, type Borders } from './borders';
+import { dragBorder, moveBorder, placeBorders, spanBorders, type BorderSide, type Borders } from './borders';
 import {
   copyPattern,
   cursorOn,
@@ -116,6 +117,7 @@ import { VolumeLabel } from './VolumeLabel';
 import { addSubRuler, isBinaryRuler, MAIN_RULER_ID, orderRulers, selectRuler, setRatio, shiftRuler, withSelection } from './rulers';
 import { rectangleInfo } from './rectangleInfo';
 import { useBlockDrawing } from './useBlockDrawing';
+import { useBorderSpan } from './useBorderSpan';
 import { useBranchDrag } from './useBranchDrag';
 import { usePanZoom } from './usePanZoom';
 import { FIRST_MARK, fitFirstMarks, INITIAL_VIEW, panByWorld, scrollToMark, toScreen, toWorld, zoomAt, ZOOM_STEP, type View } from './viewport';
@@ -175,10 +177,13 @@ export interface RulerWorkspaceHandle {
   setHighlightedChord: (chord: Chord) => void;
   /**
    * Starts playback with the cursor at this main-ruler mark; returns false if there is nothing to play there,
-   * i.e. no block ends after the mark. Must be called from a click or key press so that the sound is heard.
+   * i.e. no block ends after the mark. While the borders are shown, it plays up to the right border, from the left
+   * one without a mark, and Loop starts again at the left one, as transport mode does. Must be called from a click or key press so that the sound is heard.
    */
-  play: (fromMark: number) => boolean;
+  play: (fromMark?: number) => boolean;
   stop: () => void;
+  /** Hides the borders if they are shown, else shows them as entering border mode does; the mode stays. */
+  toggleBorders: () => void;
 }
 
 interface RulerWorkspaceProps {
@@ -197,6 +202,8 @@ interface RulerWorkspaceProps {
   bpm?: number;
   /** Called when playback starts, and when it stops, whether by stop() or after the last block. */
   onPlayingChange?: (playing: boolean) => void;
+  /** Called with whether the borders are shown, on mount and whenever that changes, e.g. in another worksheet. */
+  onBordersShownChange?: (shown: boolean) => void;
   /** Playback starts again at its start when it reaches its end, also while it is already playing. */
   loop?: boolean;
   /** The current mode; the rectangle keys (arrows, d, r) only work when it is 'depeche'. */
@@ -332,6 +339,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     onHighlightedBlockChange,
     bpm = DEFAULT_BPM,
     onPlayingChange,
+    onBordersShownChange,
     loop = false,
     mode = 'depeche',
     segmentation = false,
@@ -397,6 +405,8 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   const viewRef = useRef<View>(initialState ? initialSheet.view : INITIAL_VIEW);
   /** The borders of border mode, or null while hidden; they stay where they were put when the rulers change. */
   const bordersRef = useRef<Borders | null>(null);
+  /** The borders an Alt+drag along the rulers would set, drawn dashed while dragging; null otherwise. */
+  const borderPreviewRef = useRef<Borders | null>(null);
   /** The handles on the borders, placed by draw; and the border whose handle is being dragged, with its pointer. */
   const handleRefs = { left: useRef<HTMLButtonElement>(null), right: useRef<HTMLButtonElement>(null) };
   const handleDragRef = useRef<{ side: BorderSide; pointerId: number } | null>(null);
@@ -687,7 +697,19 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   }, [blocks, lanes, soundBlock]);
 
   // While playing, the cursor sits at main-ruler position x and the blocks in `voices` are sounding.
-  const playbackRef = useRef<{ x: number; lastTime: number | null; frame: number; voices: Set<number> } | null>(null);
+  // While playing between the borders (bordered), the cursor follows them when they change (see setBorders).
+  const playbackRef = useRef<{ x: number; lastTime: number | null; frame: number; voices: Set<number>; bordered: boolean } | null>(null);
+  /** Puts the playing cursor at x, with every note starting afresh there, and scrolls there if it is out of view. */
+  const jumpPlayback = (x: number) => {
+    const playback = playbackRef.current;
+    if (!playback) return;
+    for (const id of playback.voices) synthRef.current?.stop(id);
+    playback.voices = new Set();
+    playback.x = x;
+    const screenX = toScreen(viewRef.current, x);
+    const width = sizeRef.current.width - layoutRef.current.gutter - RIGHT_GUTTER_PX;
+    if (screenX < 0 || screenX > width) viewRef.current = scrollToMark(viewRef.current, x);
+  };
   const bpmRef = useRef(bpm);
   bpmRef.current = bpm;
   /** The speed and its changes as the BPM lane sets them, with the BPM of the tool bar as the default. */
@@ -700,6 +722,18 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   const playheadRef = useRef<number | null>(null);
   const onPlayingChangeRef = useRef(onPlayingChange);
   onPlayingChangeRef.current = onPlayingChange;
+  const onBordersShownChangeRef = useRef(onBordersShownChange);
+  onBordersShownChangeRef.current = onBordersShownChange;
+  /** Whether the borders were shown when last reported. */
+  const bordersShownRef = useRef<boolean | null>(null);
+  /** Reports whether the borders are shown, if that changed since the last report. */
+  const reportBordersShown = () => {
+    const shown = bordersRef.current !== null;
+    if (bordersShownRef.current === shown) return;
+    bordersShownRef.current = shown;
+    onBordersShownChangeRef.current?.(shown);
+  };
+  useEffect(reportBordersShown, []);
 
   useEffect(
     () => () => {
@@ -1029,6 +1063,21 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       }
       ctx.stroke();
     }
+    // Alt + drag along the rulers: the borders it would set, dashed.
+    const preview = borderPreviewRef.current;
+    if (preview) {
+      ctx.strokeStyle = style.getPropertyValue('--border-line').trim() || 'green';
+      ctx.lineWidth = BORDER_LINE_WIDTH;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      for (const worldX of [preview.left, preview.right]) {
+        const x = Math.round(toScreen(viewRef.current, worldX)) + (BORDER_LINE_WIDTH % 2) / 2;
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     // Each border has a handle between the rulers and the lanes, while it is within the rulers' width.
     for (const side of ['left', 'right'] as const) {
       const handle = handleRefs[side].current;
@@ -1111,7 +1160,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       const startX = toScreen(viewRef.current, fromMark);
       if (startX < 0 || startX > rulerWidth()) viewRef.current = scrollToMark(viewRef.current, fromMark);
 
-      const playback = { x: fromMark, lastTime: null as number | null, frame: 0, voices: new Set<number>() };
+      const playback = { x: fromMark, lastTime: null as number | null, frame: 0, voices: new Set<number>(), bordered: region !== undefined };
       playbackRef.current = playback;
       const step = (time: number) => {
         if (playbackRef.current !== playback) return;
@@ -1126,11 +1175,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
         const end = regionEnd();
         if (end !== undefined && playback.x >= end && loopRef.current && start() < end) {
           // Every note starts afresh at the start of the loop.
-          for (const id of playback.voices) synthRef.current?.stop(id);
-          playback.voices = new Set();
-          playback.x = start();
-          const startX = toScreen(viewRef.current, playback.x);
-          if (startX < 0 || startX > rulerWidth()) viewRef.current = scrollToMark(viewRef.current, playback.x);
+          jumpPlayback(start());
         } else if (end === undefined || playback.x >= end) {
           stopPlayback(true);
           return;
@@ -1246,6 +1291,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     setHighlightedId(session.highlightedId);
     viewRef.current = sheet.view;
     bordersRef.current = sheet.borders ?? null;
+    reportBordersShown();
     playheadRef.current = session.playhead;
     patternRef.current = { cursor: null, selection: session.patternSelection };
     // What only lasts while in a mode starts afresh.
@@ -1388,12 +1434,26 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   const borderCommand = (command: Command) => {
     const row = selectedRulerRow();
     const borders = bordersRef.current;
-    if (command.action === 'hide') bordersRef.current = null;
-    else if (command.action === 'border' && row && borders) {
-      bordersRef.current = moveBorder(borders, row, command.side, command.offset);
-    }
+    if (command.action === 'hide') setBorders(null);
+    else if (command.action === 'border' && row && borders) setBorders(moveBorder(borders, row, command.side, command.offset));
+  };
+
+  /** Sets or hides the borders (null), and saves and redraws. */
+  const setBorders = (next: Borders | null) => {
+    bordersRef.current = next;
+    // Playing between the borders, a cursor left outside them goes to the left border and plays on from there.
+    const playback = playbackRef.current;
+    if (next && playback?.bordered && (playback.x < next.left || playback.x >= next.right)) jumpPlayback(next.left);
+    reportBordersShown();
     onChangeRef.current?.();
     requestDraw();
+  };
+  /** Shows the borders if they are hidden: the left one on the leftmost mark in view of the selected ruler, the right one near the middle. */
+  const showBorders = () => {
+    const row = selectedRulerRow();
+    if (bordersRef.current || !row) return;
+    const width = Math.max(0, sizeRef.current.width - layoutRef.current.gutter - RIGHT_GUTTER_PX);
+    setBorders(placeBorders(row, viewRef.current, width));
   };
 
   /** Dragging a border's handle puts the border on the mark of the selected ruler nearest the pointer. */
@@ -1405,10 +1465,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     if (!drag || e.pointerId !== drag.pointerId || !borders || !row || !container) return;
     const x = e.clientX - container.getBoundingClientRect().left - layoutRef.current.gutter;
     const moved = dragBorder(borders, row, drag.side, toWorld(viewRef.current, x));
-    if (moved === borders) return;
-    bordersRef.current = moved;
-    onChangeRef.current?.();
-    requestDraw();
+    if (moved !== borders) setBorders(moved);
   };
   const onHandleUp = (e: ReactPointerEvent) => {
     if (handleDragRef.current?.pointerId === e.pointerId) handleDragRef.current = null;
@@ -2028,7 +2085,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   ctrlCopyRef.current = ctrlCopy;
 
   // D deletes the highlighted block and R recreates its ruler, only in depeche mode and when the user isn't typing in
-  // a text field. Del deletes the highlighted block in every mode but next mode, where the green line hides the
+  // a text field. Del (or Backspace) deletes the highlighted block in every mode but next mode, where the green line hides the
   // highlight, and the overlay modes; the arrow keys work in every mode but the overlay modes (see arrowKey). Ctrl+C
   // (Cmd+C) copies in the same modes as Del (see ctrlCopy), unless text is selected, which the browser then copies.
   // Ctrl+V (Cmd+V) shows or hides the paste cursor, switching modes if needed (see ctrlPaste), and Enter pastes while
@@ -2064,7 +2121,8 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
         if (enterPasteRef.current()) e.preventDefault();
         return;
       }
-      if (e.key === 'Delete') {
+      // Backspace does the same, e.g. for the "delete" key of a Mac; in next mode it takes back a digit instead.
+      if (e.key === 'Delete' || e.key === 'Backspace') {
         if (modeRef.current === 'next' || isOverlayMode(modeRef.current)) return;
         e.preventDefault();
         if (highlightedId === null) showWarning(NOTHING_HIGHLIGHTED);
@@ -2216,6 +2274,23 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     requestDraw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [placement]);
+
+  useBorderSpan(containerRef, {
+    inRulers: (x, y) => {
+      const { gutter, rows } = layoutRef.current;
+      return x >= gutter && x <= sizeRef.current.width - RIGHT_GUTTER_PX && y < lanesAreaTop(rows);
+    },
+    worldX: (x) => toWorld(viewRef.current, x - layoutRef.current.gutter),
+    span: (from, x) => {
+      const row = selectedRulerRow();
+      return row ? spanBorders(row, from, toWorld(viewRef.current, x - layoutRef.current.gutter)) : null;
+    },
+    onPreview: (borders) => {
+      borderPreviewRef.current = borders;
+      requestDraw();
+    },
+    onSet: (borders) => setBorders(borders),
+  });
 
   useBranchDrag(containerRef, {
     rowAt: useCallback((y: number) => rowAt(layoutRef.current.rows, y), []),
@@ -2550,13 +2625,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       enterMode: (mode) => {
         const { lanes } = latestRef.current;
         if (mode === 'lane') setSelectedLaneId(lanes[0]?.id ?? null);
-        const row = selectedRulerRow();
-        if (mode === 'border' && !bordersRef.current && row) {
-          const width = Math.max(0, sizeRef.current.width - layoutRef.current.gutter - RIGHT_GUTTER_PX);
-          bordersRef.current = placeBorders(row, viewRef.current, width);
-          onChangeRef.current?.();
-          requestDraw();
-        }
+        if (mode === 'border') showBorders();
         const { highlightedId } = layoutRef.current;
         if (mode === 'next' && highlightedId !== null) startNext(highlightedId);
         if (mode === 'pattern') {
@@ -2591,7 +2660,12 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
         const id = selectedLaneIdRef.current;
         if (id !== null) setLanes((current) => setLaneKey(current, id, key));
       },
-      play: startPlayback,
+      play: (fromMark) => {
+        const borders = bordersRef.current;
+        if (!borders) return startPlayback(fromMark ?? FIRST_MARK);
+        return startPlayback(fromMark ?? borders.left, { start: transportStart, end: transportEnd });
+      },
+      toggleBorders: () => (bordersRef.current ? setBorders(null) : showBorders()),
       stop: () => stopPlayback(),
     }),
     [requestDraw, updateChains, startPlayback, stopPlayback],

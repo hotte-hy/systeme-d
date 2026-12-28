@@ -57,7 +57,7 @@ There is one clipboard: c in depeche mode copies the highlighted rectangle into 
 
 ## Borders and the playhead
 
-Two green borders can mark an interval of the worksheet. They appear when you enter border mode, on marks of the selected ruler in view, and r in border mode hides them. Move them with the keys of border mode or, in any mode, by dragging the circle on a border, between the rulers and the lanes; either way a border goes onto marks of the selected ruler and never onto or past the other one. Playback, looping and pattern mode work between the borders while they are visible. They are saved with the worksheet.
+Two green borders can mark an interval of the worksheet. They appear when you enter border mode, or click Show borders in the tool bar, on marks of the selected ruler in view; r in border mode, or Hide borders, hides them. Move them with the keys of border mode or, in any mode, by dragging the circle on a border, between the rulers and the lanes; either way a border goes onto marks of the selected ruler and never onto or past the other one. Alt+drag along the rulers sets both borders at once, from where the drag starts to where it ends. Playback, looping and pattern mode work between the borders while they are visible: transport mode and the Play button play up to the right border, and Loop starts again at the left one; with an empty Mark field, Play starts at the left border. If the borders change during such playback and the cursor is left outside them, it goes to the left border and plays on. They are saved with the worksheet.
 
 Without borders, playback runs from mark 1 of the main ruler to the end of the last rectangle. The playhead shows where playback is. When you stop playback in transport mode, the playhead stays as a dashed line, and playing goes on from there; r puts it back at the start, and leaving transport mode lets it go. With Loop on, playback starts again at the start when it reaches the end.
 
@@ -76,7 +76,7 @@ Every change to the work can be undone: to rectangles, rulers, lanes, segment li
 
 Système D has two control languages. They work on the same state, for example the highlight, the clipboard and the paste cursor, so you can mix them freely, even within one task.
 
-- **With the mouse, the tool bar and familiar key combinations** such as Ctrl+C, Ctrl+V, Ctrl+Z, Del, Enter and the arrow keys. This language covers the most important functions, although some of its gestures have meanings of their own here: for example, the wheel over a rectangle changes its pitch, and Shift+drag moves it.
+- **With the mouse, the tool bar and familiar key combinations** such as Ctrl+C, Ctrl+V, Ctrl+Z, Del (or Backspace), Enter and the arrow keys. This language covers the most important functions, although some of its gestures have meanings of their own here: for example, the wheel over a rectangle changes its pitch, and Shift+drag moves it.
 - **With modes**, using mainly letter and digit keys, with bindings partly borrowed from the vi editor (see below). This language is meant to control the whole app from the keyboard.
 
 The two overlap widely. Neither covers everything on its own yet, but together they do: some things can only be done with the keys of a mode, others only with the mouse or the tool bar. Some commands of the first language switch the mode for you, for example Ctrl+click switches to pattern mode. And a letter typed outside a text field is always a command of the current mode.

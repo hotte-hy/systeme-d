@@ -23,9 +23,15 @@ const HELP_SCROLL_STEP_PX = 60;
 interface ToolbarProps {
   onGoToMark: (mark: number) => void;
   playing: boolean;
-  /** Starts playback at the mark in the Mark field, or at the first mark if the field is empty. */
-  onPlay: (fromMark: number) => void;
+  /**
+   * Starts playback at the mark in the Mark field; without one (an empty field), at the left border while the
+   * borders are shown, else at the first mark.
+   */
+  onPlay: (fromMark?: number) => void;
   onStop: () => void;
+  /** Whether the borders are shown; the Show borders button shows or hides them. */
+  bordersShown: boolean;
+  onToggleBorders: () => void;
   /** Whether playback starts again at its start when it reaches its end. */
   loop: boolean;
   onLoopChange: (loop: boolean) => void;
@@ -117,6 +123,8 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   playing,
   onPlay,
   onStop,
+  bordersShown,
+  onToggleBorders,
   loop,
   onLoopChange,
   placement,
@@ -433,7 +441,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
 
   const play = () => {
     if (text.trim() === '') {
-      onPlay(FIRST_MARK);
+      onPlay(undefined);
       return;
     }
     const mark = parseMark(text);
@@ -447,10 +455,10 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
       {mode === 'about' && <AboutOverlay />}
       {mode === 'why' && <TextOverlay ref={helpRef} text={whyText} className="why-overlay" label="Why Système D" />}
       {mode === 'what' && <TextOverlay ref={helpRef} text={whatText} className="what-overlay" label="What is in Système D" />}
-      {/* Five rows, each a row label and its controls, snapped to a grid of 20 columns: rows of five take 4 columns per control, rows of four take 5. */}
+      {/* Five rows, each a row label and its controls, snapped to a grid of 60 columns: rows of five take 12 columns per control, rows of four 15, and Misc's six 10. */}
       <div className="toolbar-grid">
         <span className="toolbar-row-label">Misc:</span>
-        <label className="toolbar-field toolbar-cell span-4">
+        <label className="toolbar-field toolbar-cell span-misc">
           Mode:
           <select
             className={modePending ? 'toolbar-select mode pending' : 'toolbar-select mode'}
@@ -468,7 +476,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
           </select>
           {modePending && <span className="mode-pending">m…</span>}
         </label>
-        <label className="toolbar-field toolbar-cell span-4">
+        <label className="toolbar-field toolbar-cell span-misc">
           Mark:
           <input
             ref={markInputRef}
@@ -500,13 +508,17 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         </label>
         <button
           type="button"
-          className="toolbar-button play toolbar-cell span-4"
-          data-help={playing ? 'Stop playback' : 'Play from the mark in the Mark field, or from mark 1 if it is empty'}
+          className="toolbar-button play toolbar-cell span-misc"
+          data-help={
+            playing
+              ? 'Stop playback'
+              : 'Play from the mark in the Mark field, or from mark 1 if it is empty. While the borders are shown, it plays up to the right border, from the left one if the field is empty, and with Loop on again from the left border'
+          }
           onClick={playing ? onStop : play}
         >
           {playing ? 'Stop' : 'Play'}
         </button>
-        <label className="toolbar-field toolbar-cell span-4">
+        <label className="toolbar-field toolbar-cell span-misc">
           Loop:
           <select
             className="toolbar-select"
@@ -518,7 +530,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             <option value="off">Off</option>
           </select>
         </label>
-        <label className="toolbar-field toolbar-cell span-4">
+        <label className="toolbar-field toolbar-cell span-misc">
           BPM:
           <input
             className={bpmInvalid ? 'toolbar-input bpm invalid' : 'toolbar-input bpm'}
@@ -538,6 +550,18 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             onBlur={() => setBpmText(String(bpm))}
           />
         </label>
+        <button
+          type="button"
+          className="toolbar-button toolbar-cell span-misc"
+          data-help={
+            bordersShown
+              ? 'Hide the borders; playback and pattern mode then use the whole work (r in border mode does the same)'
+              : 'Show two borders on marks of the selected ruler, without changing the mode; drag their circles to move them. Playback, Loop and pattern mode work between them'
+          }
+          onClick={onToggleBorders}
+        >
+          {bordersShown ? 'Hide borders' : 'Show borders'}
+        </button>
         <span className="toolbar-row-label">Rectangles:</span>
         <label className="toolbar-field toolbar-cell span-4">
           Pitch:
@@ -957,6 +981,8 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
               <li>Ctrl + click on a rectangle chooses it for a pattern, or unchooses it, and switches to pattern mode.</li>
               <li>Shift + wheel over a rectangle moves its right edge along the marks of the selected ruler, up to the next rectangle; elsewhere it moves along the rulers, as a sideways trackpad swipe does everywhere.</li>
               <li>Drag the circle on a border, between the rulers and the lanes, to move the border along the marks of the selected ruler.</li>
+              <li>Show borders and Hide borders show and hide the borders, in any mode.</li>
+              <li>Alt + drag along the rulers sets both borders on marks of the selected ruler.</li>
               <li>Ctrl + Z undoes the last change to the project, Ctrl + Y redoes it (z and y without Ctrl do the same).</li>
               <li>Ctrl + C copies the chosen rectangles in pattern mode, otherwise the highlighted rectangle (not in next mode).</li>
               <li>Ctrl + V shows or hides the paste cursor; the arrow keys move it, and Enter pastes.</li>

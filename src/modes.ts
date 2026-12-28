@@ -394,7 +394,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
     { key: 'g', command: { action: 'border', side: 'left', offset: 1 }, brief: 'left border on', description: 'move the left border to the next mark of the selected ruler' },
     { key: 'h', command: { action: 'border', side: 'right', offset: -1 }, brief: 'right border back', description: 'move the right border to the previous mark of the selected ruler' },
     { key: 'l', command: { action: 'border', side: 'right', offset: 1 }, brief: 'right border on', description: 'move the right border to the next mark of the selected ruler' },
-    { key: 'r', command: { action: 'hide' }, brief: 'hide the borders', description: 'hide the borders' },
+    { key: 'r', command: { action: 'hide' }, brief: 'hide the borders', description: 'hide the borders, as the Hide borders button of the tool bar does' },
   ],
   focus: [
     { key: 'h', command: { action: 'pan', offset: -1 }, brief: 'view one interval left', description: 'move the view one interval of the selected ruler to the left, but not past the start of the lanes' },
@@ -445,8 +445,8 @@ export const EVERYWHERE_KEYS: KeyHelp[] = [
       'move the highlight to the rectangle on the left or right, or to the nearest one on the next lane below or above that has rectangles; with nothing highlighted, highlight the one in view nearest the middle of the view. In next mode they move the green line to the right end of the rectangle next to it, in pattern mode the select cursor to the neighbouring rectangle that can be chosen. While the paste cursor is shown, in depeche or pattern mode, they move it, as h, l, j and k do. Not in a text field or while a box is over the work',
   },
   {
-    keys: 'Del', brief: 'delete the rectangle (not in next mode)',
-    description: 'delete the highlighted rectangle, in every mode but next mode; z brings it back. It does nothing in a text field or while a box is over the work',
+    keys: 'Del or Backspace', brief: 'delete the rectangle (not in next mode)',
+    description: 'delete the highlighted rectangle, in every mode but next mode, where Backspace takes back a digit; z brings it back. On a Mac, the "delete" key does it. It does nothing in a text field or while a box is over the work',
   },
   {
     keys: 'Ctrl+V', brief: 'show the paste cursor',
@@ -476,7 +476,12 @@ export const EVERYWHERE_KEYS: KeyHelp[] = [
   {
     keys: 'Drag a handle', brief: 'move a border',
     description:
-      "while the borders are shown, drag the circle on a border, between the rulers and the lanes, to move the border along the marks of the selected ruler, in any mode. It stops on the last mark before the other border, so the left border always stays left of the right one. Borders aren't part of undo",
+      "while the borders are shown, drag the circle on a border, between the rulers and the lanes, to move the border along the marks of the selected ruler, in any mode. It stops on the last mark before the other border, so the left border always stays left of the right one. While playing between the borders, a playback cursor left outside them goes to the left border and plays on. Borders aren't part of undo",
+  },
+  {
+    keys: 'Alt+drag', brief: 'set the borders',
+    description:
+      "drag along the rulers with Alt held to set both borders, in any mode, on the marks of the selected ruler nearest where the drag starts and ends; dashed lines show where they go, and releasing the button puts them there, also if they were hidden. While playing between the borders, a playback cursor left outside them goes to the left border and plays on",
   },
   {
     keys: 'Mouse over', brief: 'rectangle info',
@@ -497,7 +502,7 @@ const OTHER_KEYS: Partial<Record<Mode, KeyHelp[]>> = {
     {
       keys: 'm b', brief: 'show the borders',
       description:
-        'if the borders are hidden, puts the left one on the leftmost mark in view and the right one on the mark nearest the middle of the selected ruler. A border stays where it is when another ruler is selected, or a ruler is changed or removed; from between two marks of the selected ruler, its first step goes to the neighbouring mark. With the mouse, drag the circle on a border, between the rulers and the lanes',
+        'if the borders are hidden, puts the left one on the leftmost mark in view and the right one on the mark nearest the middle of the selected ruler. A border stays where it is when another ruler is selected, or a ruler is changed or removed; from between two marks of the selected ruler, its first step goes to the neighbouring mark. With the mouse, drag the circle on a border, between the rulers and the lanes. The Show borders button of the tool bar shows them too, without changing the mode, and Alt+drag along the rulers sets both. Playback between the borders follows them: a cursor left outside goes to the left border',
     },
   ],
   next: [

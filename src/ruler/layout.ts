@@ -73,8 +73,11 @@ export interface TempoRow {
 
 const rulersBottom = (rows: Row[]) => (rows.length > 0 ? rows[rows.length - 1].bottom : 0);
 
+/** Where the lanes (or the BPM lane) start: below the rulers and the space after them. */
+export const lanesAreaTop = (rows: Row[]) => rulersBottom(rows) + LANES_GAP_PX;
+
 /** The height of the borders' handles: the middle of the space between the rulers and the lanes. */
-export const borderHandleY = (rows: Row[]) => rulersBottom(rows) + LANES_GAP_PX / 2;
+export const borderHandleY = (rows: Row[]) => lanesAreaTop(rows) - LANES_GAP_PX / 2;
 
 /** The BPM lane sits right below the rulers, above the other lanes. */
 export function layoutTempoRow(rows: Row[]): TempoRow {

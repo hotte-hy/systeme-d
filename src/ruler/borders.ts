@@ -67,3 +67,14 @@ export function dragBorder(borders: Borders, ruler: Grid, side: BorderSide, x: n
   if (stopped && (side === 'left' ? moved < borders.left : moved > borders.right)) return borders;
   return { ...borders, [side]: moved };
 }
+
+/**
+ * The borders an Alt+drag from world position from to world position to sets: each end on the nearest mark of the
+ * given ruler, the left border at the smaller one; null while both ends are on the same mark.
+ */
+export function spanBorders(ruler: Grid, from: number, to: number): Borders | null {
+  const a = Math.round((from - ruler.origin) / ruler.interval);
+  const b = Math.round((to - ruler.origin) / ruler.interval);
+  if (a === b) return null;
+  return { left: markX(ruler, Math.min(a, b)), right: markX(ruler, Math.max(a, b)) };
+}

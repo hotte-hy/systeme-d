@@ -22,13 +22,14 @@ describe('cheat sheet', () => {
   });
 
   it('has the keys that work everywhere', () => {
-    expect(page).toContain('<kbd>Del</kbd>');
+    expect(page).toContain('<kbd>Del</kbd><kbd>Backspace</kbd>');
     expect(page).toContain('<kbd>Arrow keys</kbd>');
     expect(page).toContain('<kbd>Ctrl+click</kbd>');
     expect(page).toContain('<kbd>Ctrl+C</kbd>');
     expect(page).toContain('<kbd>Ctrl+V</kbd>');
     expect(page).toContain('<kbd>Shift+drag</kbd>');
     expect(page).toContain('<kbd>Drag a handle</kbd>');
+    expect(page).toContain('<kbd>Alt+drag</kbd>');
     expect(page).toContain('<kbd>Shift+wheel</kbd>');
     for (const row of EVERYWHERE_KEYS) expect(page).toContain(escaped(row.brief));
   });

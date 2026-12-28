@@ -9,8 +9,10 @@ import { EVERYWHERE_KEYS, HELP_ORDER, isOverlayMode, MODE_BRIEFS, MODE_KEYS, MOD
 const escapeHtml = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** Keys like "h l j k" or "m b" become one key box each; "Arrow keys" stays one. */
-const keyBoxes = (keys: string) => {
+/** Keys like "h l j k" or "m b" become one key box each; "Arrow keys" stays one; "Del or Backspace" is one box per key. */
+const keyBoxes = (keys: string): string => {
+  const alternatives = keys.split(' or ');
+  if (alternatives.length > 1) return alternatives.map(keyBoxes).join('');
   const parts = keys.split(' ');
   return (parts.every((part) => part.length === 1) ? parts : [keys]).map((key) => `<kbd>${escapeHtml(key)}</kbd>`).join('');
 };

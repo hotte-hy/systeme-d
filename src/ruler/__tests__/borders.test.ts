@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dragBorder, moveBorder, placeBorders } from '../borders';
+import { dragBorder, moveBorder, placeBorders, spanBorders } from '../borders';
 
 /** A ruler with marks at 1.5, 2, 2.5, … and one with marks at whole numbers. */
 const half = { origin: 1.5, interval: 0.5 };
@@ -67,5 +67,20 @@ describe('dragging a border', () => {
 
   it('leaves the borders as they are when the mark is where the border already is', () => {
     expect(dragBorder(borders, half, 'left', 1.6)).toBe(borders);
+  });
+});
+
+describe('setting the borders with Alt+drag', () => {
+  it('puts both ends on the nearest marks', () => {
+    expect(spanBorders(whole, 1.3, 4.6)).toEqual({ left: 1, right: 5 });
+    expect(spanBorders(half, 1.6, 2.4)).toEqual({ left: 1.5, right: 2.5 });
+  });
+
+  it('puts the left border at the smaller end of a drag to the left', () => {
+    expect(spanBorders(whole, 6.2, 2.9)).toEqual({ left: 3, right: 6 });
+  });
+
+  it('sets nothing while both ends are on one mark', () => {
+    expect(spanBorders(whole, 2.8, 3.3)).toBeNull();
   });
 });
