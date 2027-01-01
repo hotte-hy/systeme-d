@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { isSound, midiToFrequency, SOUNDS, volumeLevel } from '../sound';
 
 describe('sound', () => {
-  it('offers the four basic waveforms, the drum kit and the voice', () => {
-    expect(SOUNDS).toEqual(['sine', 'triangle', 'square', 'sawtooth', 'drums', 'voice']);
+  it('offers the four basic waveforms, the drum kit, the metronome and the voice', () => {
+    expect(SOUNDS).toEqual(['sine', 'triangle', 'square', 'sawtooth', 'drums', 'metronome', 'voice']);
     expect(isSound('square')).toBe(true);
     expect(isSound('drums')).toBe(true);
     expect(isSound('noise')).toBe(false);

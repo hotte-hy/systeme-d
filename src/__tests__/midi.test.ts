@@ -135,6 +135,13 @@ describe('MIDI export', () => {
     expect(beat.some((e) => (e.status & 0xf0) === 0xc0)).toBe(false);
   });
 
+  it('plays the metronome on channel 10 as high and low wood block, without a program', () => {
+    const [file] = exportMidi('x', [lane(1, 'Click', 'metronome')], [block(1, 1, 1, 2, 76), block(2, 1, 2, 3, 77), block(3, 1, 3, 4, 60)], 120);
+    const track = readMidi(file.bytes).tracks[1];
+    expect(notes(track, 0x90).map((n) => [n.channel, n.pitch])).toEqual([[9, 76], [9, 77], [9, 77]]);
+    expect(track.some((e) => (e.status & 0xf0) === 0xc0)).toBe(false);
+  });
+
   it('gives voices only their melody, with the lyric, not the X-SAMPA, as lyrics', () => {
     const singer = readMidi(files[0].bytes).tracks[3];
     expect(notes(singer, 0x90)).toEqual([{ tick: 3840, channel: 1, pitch: 64 }]);

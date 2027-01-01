@@ -1,4 +1,4 @@
-import { drumFor } from './drums';
+import { isKit, pieceFor } from './drums';
 import { DEFAULT_KEY, type Key } from './keys';
 import type { Sound } from './sound';
 
@@ -96,12 +96,12 @@ export function spellPitch(pitch: number, key: Key = DEFAULT_KEY): { letter: num
 }
 
 /**
- * How a block is labelled: the drum's acronym in a drum lane, otherwise the note spelled in the lane's key,
+ * How a block is labelled: the drum's acronym in a drum lane, the click (bright or dark) in a metronome lane, otherwise the note spelled in the lane's key,
  * followed in a voice lane by the sung X-SAMPA and the lyric, e.g. "4 C, la, la" (without the lyric if it is
  * empty), and with a waveform by the chord, e.g. "4 C + 4 7".
  */
 export function noteName(pitch: number, sound: Sound, key: Key = DEFAULT_KEY, text = '', chord: number[] = [], lyric = ''): string {
-  if (sound === 'drums') return drumFor(pitch).name;
+  if (isKit(sound)) return pieceFor(sound, pitch).name;
   if (sound === 'voice') return lyric === '' ? `${pitchName(pitch, key)}, ${text}` : `${pitchName(pitch, key)}, ${text}, ${lyric}`;
   return chord.length > 0 ? `${pitchName(pitch, key)} + ${chord.join(' ')}` : pitchName(pitch, key);
 }

@@ -29,8 +29,53 @@ export function drumFor(pitch: number): Drum {
 
 /** Moves through the kit in list order; positive steps go up the list, towards the kick. Stops at either end. */
 export function stepDrum(pitch: number, steps: number): number {
-  const index = DRUMS.indexOf(drumFor(pitch));
-  return DRUMS[Math.min(DRUMS.length - 1, Math.max(0, index - steps))].pitch;
+  return stepPiece('drums', pitch, steps);
+}
+
+/**
+ * The metronome: a second kit, of two clicks told apart by their brightness. Its pitches are General MIDI's high and
+ * low wood block, the usual metronome sounds of MIDI players.
+ */
+export const METRONOME = [
+  { name: 'bright', pitch: 76, label: 'Bright click' },
+  { name: 'dark', pitch: 77, label: 'Dark click' },
+] as const;
+
+/** One drum of a kit, or one click of the metronome. */
+export interface KitPiece {
+  name: string;
+  pitch: number;
+  label: string;
+}
+
+/** The sounds whose pitches stand for the pieces of a kit rather than for notes. */
+export type KitSound = 'drums' | 'metronome';
+
+export function isKit(sound: string | undefined): sound is KitSound {
+  return sound === 'drums' || sound === 'metronome';
+}
+
+/** The pieces of a kit, in the order of the Pitch list. */
+export function kitPieces(sound: KitSound): readonly KitPiece[] {
+  return sound === 'drums' ? DRUMS : METRONOME;
+}
+
+/** New blocks in a drum lane are kicks, in a metronome lane dark clicks; the accents are made bright. */
+export function defaultKitPitch(sound: KitSound): number {
+  return sound === 'drums' ? DEFAULT_DRUM_PITCH : METRONOME[1].pitch;
+}
+
+/** The piece a pitch stands for; a pitch that is not one of the kit's plays the kit's default piece (see drumFor). */
+export function pieceFor(sound: KitSound, pitch: number): KitPiece {
+  const pieces = kitPieces(sound);
+  return pieces.find((piece) => piece.pitch === pitch) ?? pieces.find((piece) => piece.pitch === defaultKitPitch(sound))!;
+}
+
+/** Moves through the kit in list order; positive steps go up the list, e.g. to the bright click. Stops at either end. */
+export function stepPiece(sound: KitSound, pitch: number, steps: number): number {
+  const pieces = kitPieces(sound);
+  const index = pieces.indexOf(pieceFor(sound, pitch));
+  return pieces[Math.min(pieces.length - 1, Math.max(0, index - steps))].pitch;
 }
 
 /** Overall level of the kit, kept below the melodic sounds so that the drums stay in the background. */
@@ -52,7 +97,17 @@ interface Recipe {
 }
 
 // Soft rather than strident: low sweep starts without a click, noise is low-passed, metal is mostly filtered noise.
-const RECIPES: Record<Drum['name'], Recipe> = {
+// The metronome's clicks are short and clear instead, so that they cut through. The bright one is the dark one a fifth higher, with the same
+// envelope, so that both are about equally loud.
+const RECIPES: Record<Drum['name'] | (typeof METRONOME)[number]['name'], Recipe> = {
+  bright: {
+    tones: [{ type: 'sine', from: 1230, to: 1140, sweepS: 0.04, peak: 1, decayS: 0.06 }],
+    noises: [{ filters: [{ type: 'bandpass', frequency: 1800, Q: 1 }], peak: 0.15, decayS: 0.015 }],
+  },
+  dark: {
+    tones: [{ type: 'sine', from: 820, to: 760, sweepS: 0.04, peak: 1, decayS: 0.06 }],
+    noises: [{ filters: [{ type: 'bandpass', frequency: 1200, Q: 1 }], peak: 0.15, decayS: 0.015 }],
+  },
   bd: {
     tones: [{ type: 'sine', from: 110, to: 48, sweepS: 0.09, peak: 0.9, decayS: 0.45 }],
     noises: [{ filters: [{ type: 'lowpass', frequency: 1200 }], peak: 0.06, decayS: 0.02 }],
@@ -142,17 +197,18 @@ function envelope(gain: AudioParam, time: number, peak: number, decayS: number):
 }
 
 /**
- * Strikes the drum the pitch stands for, now. It rings out by itself; the returned gain lets it be faded out
+ * Strikes the piece of the kit the pitch stands for, a drum or a click, now. It rings out by itself; the returned gain lets it be faded out
  * early, and is disconnected once the drum is silent. The level scales the whole kit (1 = as designed).
  */
-export function strikeDrum(
+export function strikeKit(
   context: BaseAudioContext,
   destination: AudioNode,
   noise: AudioBuffer,
+  sound: KitSound,
   pitch: number,
   level: number,
 ): GainNode {
-  const { tones = [], noises = [] } = RECIPES[drumFor(pitch).name];
+  const { tones = [], noises = [] } = RECIPES[pieceFor(sound, pitch).name as keyof typeof RECIPES];
   const time = context.currentTime;
   const output = context.createGain();
   output.gain.value = DRUM_GAIN * level;

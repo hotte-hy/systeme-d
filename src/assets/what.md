@@ -30,7 +30,7 @@ Lanes are the horizontal tracks below the rulers, one for each voice or instrume
 
 - a name;
 - a key, which decides how its pitches are spelled in the score;
-- a sound: a sine, triangle, square or sawtooth wave, a drum kit, or a singing voice;
+- a sound: a sine, triangle, square or sawtooth wave, a drum kit, a metronome with a bright and a dark click, or a singing voice;
 - a volume from 0 to 100 percent.
 
 A lane can be divided into segments by segment lines, for example to mark the phrases of a melody. Like everything you place, a segment line goes on a mark of the selected ruler. That ruler has to have a lighter background (a "binary" ruler, which divides the main ruler's intervals into halves, quarters, eighths, …), so that the segments can be written as bars in the score; with another ruler selected, no line can be set, and the help window says why; existing lines can still be removed. The same holds for the lines of the BPM lane. Segment lines belong to the worksheet, so each worksheet can divide the same lane differently.
@@ -45,7 +45,7 @@ In the score, a staff's bar lines are its lane's segment lines. A lane without a
 
 A rectangle is one sound in a lane. Each of its two edges sits on a mark of a ruler of its own, so its start and length are always exact. A newly drawn rectangle has both edges on the selected ruler. When you resize it with another ruler, the moved edge goes onto that ruler, so a rectangle can start on a triplet and end on an eighth. A rectangle has:
 
-- a pitch, or a drum in a drum lane;
+- a pitch, or a drum in a drum lane, or a click (bright or dark) in a metronome lane; new rectangles in a metronome lane are dark;
 - a chord: further notes above the pitch, played together with it;
 - X-SAMPA: the sounds a voice lane sings, written in the X-SAMPA phonetic alphabet;
 - a lyric: the words in their normal spelling, which go into the MIDI and LilyPond exports.
@@ -69,8 +69,8 @@ Without borders, playback runs from mark 1 of the main ruler to the end of the l
 
 Each worksheet is exported on its own, as MIDI files or as a LilyPond score.
 
-- **MIDI**: one file with all lanes, then one file per lane, for your sequencer. Each interval of the main ruler is a bar of 4/4, the tempos of the BPM lane become the tempo changes of the file, and voice lanes carry their lyrics.
-- **LilyPond score**: a staff for each lane that has rectangles, a drum staff for drums, in the lane's key, with the clef that needs the fewest ledger lines. Rhythms that the binary rulers can't write become tuplets, and voice lanes get their lyrics under the staff. The bars are those described under "The BPM lane"; where the bars of the staves differ, each staff keeps its own time.
+- **MIDI**: one file with all lanes, then one file per lane, for your sequencer. Each interval of the main ruler is a bar of 4/4, the tempos of the BPM lane become the tempo changes of the file, and voice lanes carry their lyrics. Drum and metronome lanes play on the drum channel; the clicks are the high and low wood block.
+- **LilyPond score**: a staff for each lane that has rectangles, a drum staff for drums and the metronome (the clicks written as high and low wood block), otherwise in the lane's key, with the clef that needs the fewest ledger lines. Rhythms that the binary rulers can't write become tuplets, and voice lanes get their lyrics under the staff. The bars are those described under "The BPM lane"; where the bars of the staves differ, each staff keeps its own time.
 
 ## Undo
 
@@ -90,7 +90,7 @@ The two overlap widely. Neither covers everything on its own yet, but together t
 Modes decide what the keys do. You switch modes by typing "m" and then the mode's key, for example "m h" for the overview of all keys. The current mode is always shown on the mode tab of the tool bar, below Play, for example "Depeche Mode"; click it to choose another mode.
 
 - **m d, depeche**: the everyday mode: highlight, copy and paste rectangles, delete them with d, and recreate their ruler with r.
-- **m c, content**: set the pitch, chord, X-SAMPA, lyric and drum of rectangles by typing.
+- **m c, content**: set the pitch, chord, X-SAMPA, lyric, drum and click of rectangles by typing.
 - **m e, extension**: resize the highlighted rectangle mark by mark of the selected ruler.
 - **m n, next**: add rectangles and empty spaces one after the other.
 - **m p, pattern**: choose rectangles, copy or cut them as a pattern, and paste, integrate, overwrite or trim with it.

@@ -1,5 +1,5 @@
 import { formatChord } from '../chord';
-import { drumFor } from '../drums';
+import { isKit, pieceFor } from '../drums';
 import { toFraction, type Fraction } from '../fraction';
 import { pitchName } from '../pitch';
 import { chainGrid, type RulerChain } from './chains';
@@ -42,7 +42,7 @@ export function rectangleInfo(block: Block, startChain: RulerChain, endChain: Ru
   const start = rulerText(startChain);
   const end = rulerText(endChain);
   const rulers = start === end ? [`Ruler: ${start}`] : [`Left edge: ${start}`, `Right edge: ${end}`];
-  const pitch = lane.sound === 'drums' ? drumFor(block.pitch).label : pitchName(block.pitch, lane.key);
+  const pitch = isKit(lane.sound) ? pieceFor(lane.sound, block.pitch).label : pitchName(block.pitch, lane.key);
   const field = (text: string) => (text.trim() === '' ? EMPTY : text);
   return [
     ...rulers,

@@ -1,5 +1,5 @@
 import { chordPitches } from './chord';
-import { drumFor, type Drum } from './drums';
+import { isKit, pieceFor, type Drum } from './drums';
 import { add, cmp, frac, gcd, mul, sub, toFraction, ZERO, type Fraction } from './fraction';
 import type { Key } from './keys';
 import { spellPitch } from './pitch';
@@ -11,7 +11,7 @@ import { EMPTY_TEMPO, tempoChanges, type TempoLane } from './tempo';
 /**
  * A LilyPond score of the lanes' blocks. Time is counted in whole notes from mark 1 of the main ruler, so that a
  * main-ruler interval is a 4/4 bar, as in the MIDI export. Each lane with blocks gets a staff: a drum staff for
- * drums, a staff in the lane's key otherwise, with the blocks' lyrics (not their X-SAMPA) under it in voice lanes.
+ * drums and the metronome, a staff in the lane's key otherwise, with the blocks' lyrics (not their X-SAMPA) under it in voice lanes.
  * A lane's segment lines are its bar lines; a lane without any takes the lines of the BPM lane, and with neither, every
  * main-ruler interval is a bar of 4/4. A tempo change holds for all lanes, so each line of the BPM lane is a bar line in
  * every staff too, and the tempo marks stand there.
@@ -102,8 +102,8 @@ export function lilyPitch(pitch: number, key: Key): string {
   return LETTER_NAMES[letter] + DUTCH_ACCIDENTALS[accidental] + (marks > 0 ? "'".repeat(marks) : ','.repeat(-marks));
 }
 
-/** LilyPond's names of the kit's drums. */
-const DRUM_NAMES: Record<Drum['name'], string> = {
+/** LilyPond's names of the kits' pieces: the drums, and the metronome's clicks as high and low wood block. */
+const PIECE_NAMES: Record<Drum['name'] | 'bright' | 'dark', string> = {
   bd: 'bd',
   sn: 'sn',
   hc: 'hhc',
@@ -113,11 +113,13 @@ const DRUM_NAMES: Record<Drum['name'], string> = {
   t3: 'tomfh',
   cr: 'cymc',
   rd: 'cymr',
+  bright: 'wbh',
+  dark: 'wbl',
 };
 
-/** What a block sounds as: its drum, its melody note in a voice lane, its note or chord with a waveform. */
+/** What a block sounds as: its kit piece, its melody note in a voice lane, its note or chord with a waveform. */
 function blockSound(lane: Lane, block: Block): string {
-  if (lane.sound === 'drums') return DRUM_NAMES[drumFor(block.pitch).name];
+  if (isKit(lane.sound)) return PIECE_NAMES[pieceFor(lane.sound, block.pitch).name as keyof typeof PIECE_NAMES];
   const pitches = lane.sound === 'voice' ? [block.pitch] : chordPitches(block.pitch, block.chord).sort((a, b) => a - b);
   const names = pitches.map((p) => lilyPitch(p, lane.key));
   return names.length === 1 ? names[0] : `<${names.join(' ')}>`;
@@ -298,7 +300,7 @@ const fractionKey = (f: Fraction) => `${f.n}/${f.d}`;
  * fractionKey); only the top staff is given them.
  */
 function laneStaff(lane: Lane, blocks: Block[], bars: Bar[], tempos: Map<string, string> | undefined): string[] {
-  const drums = lane.sound === 'drums';
+  const drums = isKit(lane.sound);
   const pieces = lanePieces(lane, blocks, bars[bars.length - 1].end);
   const barsPieces = bars.map((bar) => barPieces(pieces, bar));
   const clefs = drums

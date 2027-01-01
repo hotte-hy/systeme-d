@@ -64,7 +64,7 @@ export const MODE_KEYS: Record<Mode, string> = {
 /** What each mode is for, in a few words. */
 export const MODE_SUMMARIES: Record<Mode, string> = {
   depeche: 'the everyday mode; keys work on the highlighted rectangle and the Go to mark field, copy a rectangle, and paste what was copied here or in pattern mode',
-  content: 'move between rectangles and set their pitch, chord, X-SAMPA, lyric and drum by typing',
+  content: 'move between rectangles and set their pitch, chord, X-SAMPA, lyric, drum and click by typing',
   help: 'show this overview of the keyboard shortcuts (the Help tab of the tool bar shows it too)',
   about: 'show what Système D is and who brings it to you',
   why: 'explain why you would use Système D',
@@ -246,7 +246,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
       key: 'p',
       command: { action: 'pitch' }, brief: 'edit the pitch or drum',
       description:
-        'go to the Pitch field of the highlighted rectangle, opening the Rectangles tab; type <octave><letter><accidental>, e.g. 5a# or 3bb, and press Enter. In a drum lane, choose the drum with the arrow keys or the drum keys and press Enter',
+        'go to the Pitch field of the highlighted rectangle, opening the Rectangles tab; type <octave><letter><accidental>, e.g. 5a# or 3bb, and press Enter. In a drum lane, choose the drum with the arrow keys or the drum keys and press Enter; in a metronome lane, choose the click with the arrow keys',
     },
     {
       key: 'v',
@@ -270,7 +270,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
       key: 'i',
       command: { action: 'listen' }, brief: 'listen to the rectangle',
       description:
-        'play the highlighted rectangle, with its chord, until o; not while the transport is playing. It follows changes of pitch, chord and drum, and stops when the rectangle is deleted or content mode is left',
+        'play the highlighted rectangle, with its chord, until o; not while the transport is playing. It follows changes of pitch, chord, drum and click, and stops when the rectangle is deleted or content mode is left',
     },
     { key: 'o', command: { action: 'silence' }, brief: 'stop listening', description: 'stop the rectangle played with i' },
   ],
@@ -296,7 +296,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
       key: 'p',
       command: { action: 'rectangle' }, brief: 'add a rectangle',
       description:
-        'put a rectangle of the typed length after the green line, with the content of the rectangle before it on that lane, and go to its Pitch field: type the pitch, e.g. 5a#, or Enter alone to keep the copied one, or in a drum lane choose the drum with the arrow keys or the drum keys of content mode, and press Enter. The line then moves to its right end',
+        'put a rectangle of the typed length after the green line, with the content of the rectangle before it on that lane, and go to its Pitch field: type the pitch, e.g. 5a#, or Enter alone to keep the copied one, or in a drum lane choose the drum with the arrow keys or the drum keys of content mode, or in a metronome lane the click with the arrow keys, and press Enter. The line then moves to its right end',
     },
   ],
   pattern: [
@@ -553,7 +553,7 @@ const OTHER_KEYS: Partial<Record<Mode, KeyHelp[]>> = {
   content: [
     { keys: 'h l j k', brief: 'with no highlight: highlight in the middle', description: 'if no rectangle is highlighted, highlight the one in view nearest the middle of the view' },
     { keys: 'Enter', brief: 'take the field', description: 'in the Pitch, Chord, X-SAMPA or Lyric field: take what was typed and leave the field; in the empty Pitch field, keep the pitch shown greyed out' },
-    { keys: 'Esc', brief: 'leave the field', description: 'in the Pitch, Chord, X-SAMPA or Lyric field: leave the field; a pitch being typed or a drum not yet confirmed is dropped' },
+    { keys: 'Esc', brief: 'leave the field', description: 'in the Pitch, Chord, X-SAMPA or Lyric field: leave the field; a pitch being typed or a drum or click not yet confirmed is dropped' },
   ],
   depeche: [
     { keys: 'h l j k', brief: 'with no highlight: highlight in the middle', description: 'if no rectangle is highlighted, highlight the one in view nearest the middle of the view' },

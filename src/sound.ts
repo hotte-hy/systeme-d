@@ -1,5 +1,5 @@
 import { chordPitches, type Chord } from './chord';
-import { createNoise, strikeDrum } from './drums';
+import { createNoise, isKit, strikeKit, type KitSound } from './drums';
 import { singNote, type SungNote } from './voice';
 import { DEFAULT_TEXT } from './xsampa';
 
@@ -13,10 +13,10 @@ export function isWaveform(sound: Sound): sound is Waveform {
 }
 
 /**
- * The sounds a lane can have: a waveform, the drum kit, whose pitches are drums rather than notes, or a
- * singing voice, whose blocks also have a text.
+ * The sounds a lane can have: a waveform, the drum kit, whose pitches are drums rather than notes, the metronome,
+ * whose pitches are its bright and dark click, or a singing voice, whose blocks also have a text.
  */
-export const SOUNDS = [...WAVEFORMS, 'drums', 'voice'] as const;
+export const SOUNDS = [...WAVEFORMS, 'drums', 'metronome', 'voice'] as const;
 export type Sound = (typeof SOUNDS)[number];
 
 /** Every lane starts with a sine. */
@@ -28,6 +28,7 @@ export const SOUND_LABELS: Record<Sound, string> = {
   square: 'Square',
   sawtooth: 'Sawtooth',
   drums: 'Drums',
+  metronome: 'Metronome',
   voice: 'Voice',
 };
 
@@ -59,7 +60,7 @@ export function volumeLevel(volume: number): number {
 /** A held note (one oscillator per note of its chord), a drum that was struck and rings out by itself, or a sung note. */
 type Voice =
   | { kind: 'tone'; oscillators: OscillatorNode[]; gain: GainNode; level: number }
-  | { kind: 'drum'; pitch: number }
+  | { kind: 'drum'; sound: KitSound; pitch: number }
   | { kind: 'sung'; note: SungNote };
 
 /** What to play. Volume is in percent (see volumeLevel). */
@@ -95,9 +96,9 @@ export class Synth {
   private ringing = new Set<GainNode>();
 
   /**
-   * Starts the note of this voice, or retunes it if it is already sounding. With drums, the voice strikes its
-   * drum when it starts and again when it changes to another drum; a struck drum keeps the volume it was
-   * struck with. A singing voice sings its text over the given time when it starts, and then follows changes
+   * Starts the note of this voice, or retunes it if it is already sounding. With a kit (drums or the metronome),
+   * the voice strikes its piece when it starts and again when it changes to another piece; a struck piece keeps
+   * the volume it was struck with. A singing voice sings its text over the given time when it starts, and then follows changes
    * of pitch and volume, but not of the text. A waveform plays the chord with the pitch.
    */
   play(key: VoiceKey, { pitch, sound, volume, text = DEFAULT_TEXT, chord = [], seconds = DEFAULT_SUNG_S }: Note): void {
@@ -117,10 +118,10 @@ export class Synth {
       this.voices.set(key, { kind: 'sung', note });
       return;
     }
-    if (sound === 'drums') {
-      if (voice?.kind === 'drum' && voice.pitch === pitch) return;
+    if (isKit(sound)) {
+      if (voice?.kind === 'drum' && voice.sound === sound && voice.pitch === pitch) return;
       if (voice) this.stop(key);
-      this.strike(key, pitch, level);
+      this.strike(key, sound, pitch, level);
       return;
     }
     const pitches = chordPitches(pitch, chord);
@@ -198,15 +199,15 @@ export class Synth {
     this.noise = undefined;
   }
 
-  private strike(key: VoiceKey, pitch: number, level: number): void {
+  private strike(key: VoiceKey, sound: KitSound, pitch: number, level: number): void {
     const context = this.resume();
     if (!context || !this.output) return;
     this.noise ??= createNoise(context);
-    const gain = strikeDrum(context, this.output, this.noise, pitch, level);
+    const gain = strikeKit(context, this.output, this.noise, sound, pitch, level);
     this.ringing.add(gain);
     // Hits keep coming during playback, so forget each one once it has had time to ring out.
     window.setTimeout(() => this.ringing.delete(gain), MAX_RING_MS);
-    this.voices.set(key, { kind: 'drum', pitch });
+    this.voices.set(key, { kind: 'drum', sound, pitch });
   }
 
   private retune(voice: Extract<Voice, { kind: 'tone' }>, pitches: number[], waveform: Waveform, level: number): void {

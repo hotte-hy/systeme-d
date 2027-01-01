@@ -1,5 +1,5 @@
 import { chordPitches } from './chord';
-import { drumFor } from './drums';
+import { isKit, pieceFor, type KitSound } from './drums';
 import { BEATS_PER_MARK } from './playback';
 import type { Block, Lane } from './ruler/lanes';
 import { FIRST_MARK } from './ruler/viewport';
@@ -18,8 +18,8 @@ const TICKS_PER_MARK = TICKS_PER_QUARTER * BEATS_PER_MARK;
 const DRUM_CHANNEL = 9;
 const VELOCITY = 100;
 
-/** General MIDI programs (0-based) sounding closest to the lanes' sounds; drums need none. */
-const PROGRAMS: Record<Exclude<Sound, 'drums'>, number> = {
+/** General MIDI programs (0-based) sounding closest to the lanes' sounds; kits (drums, metronome) need none. */
+const PROGRAMS: Record<Exclude<Sound, KitSound>, number> = {
   sine: 79, // Ocarina
   triangle: 73, // Flute
   square: 80, // Lead 1 (square)
@@ -41,7 +41,7 @@ export function laneTrack(lane: Lane, blocks: Block[], channel: number): number[
     // Channel volume (controller 7) from the lane's volume.
     { tick: 0, order: 0, bytes: [0xb0 | channel, 7, Math.round((lane.volume / 100) * 127)] },
   ];
-  if (lane.sound !== 'drums') events.push({ tick: 0, order: 0, bytes: [0xc0 | channel, PROGRAMS[lane.sound]] });
+  if (!isKit(lane.sound)) events.push({ tick: 0, order: 0, bytes: [0xc0 | channel, PROGRAMS[lane.sound]] });
   for (const block of blocks) {
     if (block.laneId !== lane.id) continue;
     const start = toTick(block.start);
@@ -58,9 +58,9 @@ export function laneTrack(lane: Lane, blocks: Block[], channel: number): number[
   return trackChunk(events);
 }
 
-/** What a block plays: drums sound as the kit's drum, voices sing only the melody, waveforms add their chord. */
+/** What a block plays: kit lanes sound as the kit's piece, voices sing only the melody, waveforms add their chord. */
 function blockPitches(sound: Sound, block: Block): number[] {
-  if (sound === 'drums') return [drumFor(block.pitch).pitch];
+  if (isKit(sound)) return [pieceFor(sound, block.pitch).pitch];
   if (sound === 'voice') return [block.pitch];
   return chordPitches(block.pitch, block.chord);
 }
@@ -97,7 +97,7 @@ export interface MidiExport {
 
 /**
  * One file with all lanes that have blocks, each on a track of its own, then one file per such lane. Melodic lanes
- * get channels 1 to 16 except 10 in lane order, starting over after 15 lanes; drum lanes play on channel 10.
+ * get channels 1 to 16 except 10 in lane order, starting over after 15 lanes; drum and metronome lanes play on channel 10.
  * Each lane's own file uses the same channel as in the file with all lanes. The tempo is `bpm`, except in the
  * segments of the BPM lane that set their own.
  */
@@ -106,7 +106,7 @@ export function exportMidi(name: string, lanes: Lane[], blocks: Block[], bpm: nu
   if (used.length === 0) return [];
   let melodic = 0;
   const tracks = used.map((lane) => {
-    const channel = lane.sound === 'drums' ? DRUM_CHANNEL : melodicChannel(melodic++);
+    const channel = isKit(lane.sound) ? DRUM_CHANNEL : melodicChannel(melodic++);
     return laneTrack(lane, blocks, channel);
   });
   const conductor = conductorTrack(name, tempoChanges(tempo, bpm));

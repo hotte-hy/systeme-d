@@ -5,7 +5,7 @@ import { drawBlock, drawLane, drawMainRuler, drawSubRuler } from './drawRuler';
 import { record, redo, settle, startHistory, undo, type History, type Step } from '../history';
 import { emptyState, nextIds, workKey, type WorkspaceState } from '../project';
 import type { Key } from '../keys';
-import { DEFAULT_DRUM_PITCH, stepDrum } from '../drums';
+import { defaultKitPitch, isKit, stepPiece } from '../drums';
 import { DEFAULT_PITCH, noteName } from '../pitch';
 import { DEFAULT_LYRIC, DEFAULT_TEXT } from '../xsampa';
 import type { Chord } from '../chord';
@@ -1728,8 +1728,8 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
         next.anchor = { laneId, x: place.span.end, chain: place.chain };
       } else {
         const source = blockBefore(blocks, laneId, place.span.start);
-        const drums = latestRef.current.lanes.find((lane) => lane.id === laneId)?.sound === 'drums';
-        const content = source ?? { pitch: drums ? DEFAULT_DRUM_PITCH : DEFAULT_PITCH, text: DEFAULT_TEXT, lyric: DEFAULT_LYRIC, chord: [] };
+        const sound = latestRef.current.lanes.find((lane) => lane.id === laneId)?.sound;
+        const content = source ?? { pitch: isKit(sound) ? defaultKitPitch(sound) : DEFAULT_PITCH, text: DEFAULT_TEXT, lyric: DEFAULT_LYRIC, chord: [] };
         const id = addBlock(laneId, place.span, place.startChain, place.chain, content);
         next.anchor = { blockId: id };
         next.editing = true;
@@ -2342,10 +2342,10 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     blocks: () => layoutRef.current.blocks,
     onRefuse: () => showWarning('No rectangle fits here: the interval of the selected ruler under the pointer is partly taken.'),
     onCreate: (laneId, span) => {
-      const drums = latestRef.current.lanes.find((lane) => lane.id === laneId)?.sound === 'drums';
+      const sound = latestRef.current.lanes.find((lane) => lane.id === laneId)?.sound;
       const chain = selectedChain()!;
       return addBlock(laneId, span, chain, chain, {
-        pitch: drums ? DEFAULT_DRUM_PITCH : DEFAULT_PITCH,
+        pitch: isKit(sound) ? defaultKitPitch(sound) : DEFAULT_PITCH,
         text: DEFAULT_TEXT,
         lyric: DEFAULT_LYRIC,
         chord: [],
@@ -2407,8 +2407,8 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       setBlocks((current) => {
         const block = current.find((b) => b.id === id);
         if (!block) return current;
-        const drums = latestRef.current.lanes.find((lane) => lane.id === block.laneId)?.sound === 'drums';
-        return setBlockPitch(current, id, drums ? stepDrum(block.pitch, steps) : block.pitch + steps);
+        const sound = latestRef.current.lanes.find((lane) => lane.id === block.laneId)?.sound;
+        return setBlockPitch(current, id, isKit(sound) ? stepPiece(sound, block.pitch, steps) : block.pitch + steps);
       });
     },
   });

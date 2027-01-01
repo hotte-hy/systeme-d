@@ -1,6 +1,6 @@
 import { flushSync } from 'react-dom';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { DRUMS, drumFor, type Drum } from './drums';
+import { DRUMS, isKit, kitPieces, pieceFor, type Drum } from './drums';
 import { DEFAULT_MODE, isOverlayMode, MODE_COMMANDS, type Command, MODE_KEYS, MODE_LABELS, MODE_SUMMARIES, MODES, readModeKey, type Mode } from './modes';
 import { isKey, MAJOR_KEYS, MINOR_KEYS, type Key } from './keys';
 import { MAX_PITCH, MIN_PITCH, parsePitch, pitchName } from './pitch';
@@ -115,7 +115,7 @@ interface ToolbarProps {
   pitch: number | undefined;
   /** Key of the highlighted block's lane; the pitch names are spelled in it. */
   pitchKey: Key | undefined;
-  /** Sound of the highlighted block's lane; in a drum lane the list offers the drums instead of notes. */
+  /** Sound of the highlighted block's lane; in a drum or metronome lane the list offers the kit's pieces instead of notes. */
   pitchSound: Sound | undefined;
   onPitchChange: (pitch: number) => void;
   /** Sung text of the highlighted block; it can only be edited in voice lanes. */
@@ -359,7 +359,8 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   const placementRef = useRef({ placement, onPlacementChange });
   placementRef.current = { placement, onPlacementChange };
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const drums = pitchSound === 'drums';
+  /** The kit of the highlighted block's lane (drums or metronome), whose pieces the Pitch list offers; null otherwise. */
+  const kit = isKit(pitchSound) ? pitchSound : null;
   const textEditable = blockText !== undefined && pitchSound === 'voice';
   const [textDraft, setTextDraft] = useState(blockText ?? '');
   const textInvalid = textEditable && !isVoiceText(textDraft);
@@ -385,9 +386,9 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   const [textFocused, setTextFocused] = useState(false);
   // A typed pitch belongs to the rectangle it was started on.
   useEffect(() => {
-    if (pitch === undefined || drums) setPitchEntry(null);
-    if (pitch === undefined || !drums) setDrumEntry(null);
-  }, [pitch, drums]);
+    if (pitch === undefined || kit) setPitchEntry(null);
+    if (pitch === undefined || !kit) setDrumEntry(null);
+  }, [pitch, kit]);
   const chordEditable = chord !== undefined && pitchSound !== undefined && isWaveform(pitchSound);
   const chordText = chord === undefined ? '' : formatChord(chord);
   const [chordDraft, setChordDraft] = useState(chordText);
@@ -402,9 +403,9 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   const chordInputRef = useRef<HTMLInputElement>(null);
   const [chordFocused, setChordFocused] = useState(false);
   // The key listener reads these between renders.
-  const fieldsRef = useRef({ pitch, drums, textEditable, chordEditable, onPitchChange });
-  fieldsRef.current = { pitch, drums, textEditable, chordEditable, onPitchChange };
-  const keyless = laneKey === undefined || laneSound === 'drums';
+  const fieldsRef = useRef({ pitch, kit, textEditable, chordEditable, onPitchChange });
+  fieldsRef.current = { pitch, kit, textEditable, chordEditable, onPitchChange };
+  const keyless = laneKey === undefined || isKit(laneSound);
   const nameInvalid = cleanProjectName(projectName) === null;
   const [bpmText, setBpmText] = useState(String(bpm));
   const bpmInvalid = parseBpm(bpmText) === null;
@@ -425,10 +426,10 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
    * keys and confirm it with Enter; elsewhere a pitch is typed, e.g. 5a#, in a text field shown in its place.
    */
   const startPitch = (): boolean => {
-    const { pitch, drums } = fieldsRef.current;
+    const { pitch, kit } = fieldsRef.current;
     if (pitch === undefined) return false;
-    if (drums) {
-      if (document.activeElement !== pitchSelectRef.current) setDrumEntry(drumFor(pitch).pitch);
+    if (kit) {
+      if (document.activeElement !== pitchSelectRef.current) setDrumEntry(pieceFor(kit, pitch).pitch);
       openTabFor('rectangles', () => pitchSelectRef.current?.focus());
     } else {
       // The field for typing the pitch focuses itself when it appears.
@@ -441,9 +442,9 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
 
   /** Content mode's drum keys: in a drum lane, the Pitch list shows that drum; Enter makes it the rectangle's. */
   const chooseDrum = (name: Drum['name']) => {
-    const { pitch, drums } = fieldsRef.current;
+    const { pitch, kit } = fieldsRef.current;
     const drum = DRUMS.find((d) => d.name === name);
-    if (pitch === undefined || !drums || !drum) return;
+    if (pitch === undefined || kit !== 'drums' || !drum) return;
     setDrumEntry(drum.pitch);
     openTabFor('rectangles', () => pitchSelectRef.current?.focus());
   };
@@ -880,13 +881,15 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
           <select
             ref={pitchSelectRef}
             className={pitchClasses}
-            value={pitch === undefined ? '' : drums ? (drumEntry ?? drumFor(pitch).pitch) : pitch}
+            value={pitch === undefined ? '' : kit ? (drumEntry ?? pieceFor(kit, pitch).pitch) : pitch}
             disabled={pitch === undefined}
             data-help={
               pitch === undefined
                 ? 'Click a rectangle, or roll the mouse wheel over it, to set its pitch'
                 : drumEntry !== null
-                  ? 'Press Enter to make the highlighted rectangle this drum; Esc keeps its drum'
+                  ? kit === 'metronome'
+                    ? 'Press Enter to make the highlighted rectangle this click; Esc keeps its click'
+                    : 'Press Enter to make the highlighted rectangle this drum; Esc keeps its drum'
                   : 'Pitch of the highlighted rectangle; rolling the mouse wheel over a rectangle changes it too'
             }
             onChange={(e) => {
@@ -901,15 +904,15 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
               leavePitchField();
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && drumEntry !== null && pitch !== undefined && drumEntry !== drumFor(pitch).pitch) {
+              if (e.key === 'Enter' && drumEntry !== null && pitch !== undefined && kit && drumEntry !== pieceFor(kit, pitch).pitch) {
                 onPitchChange(drumEntry);
               }
               if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
             }}
           >
             {pitch === undefined && <option value="">–</option>}
-            {drums
-              ? DRUMS.map((drum) => (
+            {kit
+              ? kitPieces(kit).map((drum) => (
                   <option key={drum.pitch} value={drum.pitch} data-help={drum.label}>
                     {drum.name}
                   </option>
@@ -1042,6 +1045,8 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
                 ? 'Click a lane name to select a lane'
                 : laneSound === 'drums'
                   ? 'Drums have no key'
+                  : laneSound === 'metronome'
+                  ? 'Metronome has no key'
                   : 'Key of the selected lane'
             }
             onChange={(e) => {

@@ -168,6 +168,12 @@ describe('exportScore', () => {
     expect(score).toContain('\\addlyrics { "Ah\\"" "loo" }');
   });
 
+  it('writes the metronome on a drum staff as high and low wood block', () => {
+    const score = exportScore('m', [lane(1, { sound: 'metronome', name: 'Click' })], [block(1, 0, 0.25, 76), block(1, 0.25, 1, 77)], 120)!;
+    expect(score).toContain('\\new DrumStaff \\with { instrumentName = "Click" } \\drummode {');
+    expect(music(score)).toEqual(['wbh4 wbl2. |']);
+  });
+
   it('has a subtitle if one is given', () => {
     const score = exportScore('Verse', [lane(1)], [block(1, 0, 1)], 120, 'Song')!;
     expect(score).toContain('title = "Verse"\n  subtitle = "Song"\n');
