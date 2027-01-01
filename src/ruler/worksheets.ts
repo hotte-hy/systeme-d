@@ -22,6 +22,8 @@ export interface Worksheet {
   view: View;
   /** The borders of border mode, if shown. */
   borders?: Borders;
+  /** The worksheet's information text, plain text with line breaks; missing means empty. */
+  info?: string;
 }
 
 /** The lanes with the worksheet's segment lines, as the workspace shows them. */

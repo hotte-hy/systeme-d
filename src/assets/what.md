@@ -12,6 +12,10 @@ Save downloads the project as a file named after it and the date and time, <name
 
 A worksheet is one page of the project. Each worksheet has its own sub-rulers, rectangles, segment lines, BPM lane, view and borders, and each is exported on its own. The lanes and the default tempo are shared by all worksheets, so you can try out variations of the same piece side by side. A worksheet has a name, which you can change in the Sheet field.
 
+## Information texts
+
+The project has an information text, and so has each worksheet: plain text with line breaks, for notes such as the key, the lyrics to come, or what a variation tries out. They are shown in the info window, between the tabs of the tool bar and the help window; a line on top says whether it is the project's text or the worksheet's. The Info tab, or p and s in info mode (m i), switches between them; Hide information, or h in info mode, hides the window, and the others show it again. Click into the window, or press e in info mode, to edit the text shown; while you edit, the window is framed and filled, and Esc or a click elsewhere ends editing. The texts are saved with the project, a copied worksheet keeps its text, and z undoes a whole edit at once. Of the info window and the help window, the one the mouse pointer entered last takes two thirds of their room.
+
 ## The main ruler and its sub-rulers
 
 The main ruler runs along the top of the worksheet and measures time in evenly spaced marks. From it you derive sub-rulers, and from those further sub-rulers. Each sub-ruler has a ratio m:n: its marks form m intervals in the space of n intervals of the ruler it is derived from. A 3:2 ruler puts three intervals where its parent has two, which is a triplet. A sub-ruler can also be shifted against its parent, and it gets its own colour.

@@ -29,14 +29,17 @@ const UNDO_KEYS = new Set(['z', 'y']);
 const box = (title: string, brief: string, help: KeyHelp[]) =>
   `<section><h2>${title}</h2><p>${escapeHtml(brief)}</p><table>${rows(help)}</table></section>`;
 
+/**
+ * The single-letter keys (m and the mode keys, undo and redo) get a table of their own, so that their narrow key column
+ * leaves their texts room, and the other keys, e.g. Shift+wheel, another one.
+ */
 const everywhere = () =>
-  box('Everywhere', 'keys that work in every mode', [
+  `<section><h2>Everywhere</h2><p>keys that work in every mode</p><table>${rows([
     { keys: 'm', description: '', brief: 'then the key of a mode, to set it:' },
     ...HELP_ORDER.map((mode) => ({ keys: MODE_KEYS[mode], description: '', brief: `${MODE_LABELS[mode]}: ${MODE_BRIEFS[mode]}` })),
     { keys: 'z', description: '', brief: 'undo (Ctrl+Z outside text fields)' },
     { keys: 'y', description: '', brief: 'redo (Ctrl+Y outside text fields)' },
-    ...EVERYWHERE_KEYS.filter((row) => !row.notOnSheet),
-  ]);
+  ])}</table><table>${rows(EVERYWHERE_KEYS.filter((row) => !row.notOnSheet))}</table></section>`;
 
 /** The overlay modes have the same keys, so they share one box. */
 const overlays = () => {

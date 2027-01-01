@@ -146,6 +146,10 @@ export interface RulerWorkspaceHandle {
   /** Shows another worksheet; playback stops. */
   switchWorksheet: (id: number) => void;
   renameWorksheet: (name: string) => void;
+  /** Sets the current worksheet's information text; editing it is one undo step until the field is left. */
+  setSheetInfo: (info: string) => void;
+  /** Sets the project's information text, likewise. */
+  setProjectInfo: (info: string) => void;
   /** Deletes the current worksheet and shows the next one (else the one before); false if it is the only one. */
   deleteWorksheet: () => boolean;
   /**
@@ -219,17 +223,22 @@ interface RulerWorkspaceProps {
   placement?: Placement;
   /** Called with the worksheets, in order, and the current one's id whenever they change. */
   onWorksheetsChange?: (worksheets: WorksheetEntry[], currentId: number) => void;
+  /** Called with the project's information text when it is set, changed, undone or loaded. */
+  onProjectInfoChange?: (info: string) => void;
   /** Called when undo or redo changes the project's BPM. */
   onBpmChange?: (bpm: number) => void;
   /** Asks for another mode, e.g. pattern mode for Ctrl+click; the mode is left and entered before it returns. */
   onModeRequest?: (mode: Mode) => void;
 }
 
-/** A worksheet as listed: its id and name. */
+/** A worksheet as listed: its id, name and information text. */
 export interface WorksheetEntry {
   id: number;
   name: string;
+  info: string;
 }
+
+const entryOf = ({ id, name, info }: Worksheet): WorksheetEntry => ({ id, name, info: info ?? '' });
 
 /**
  * A worksheet with what the workspace keeps of it while another one is shown, without saving it: the highlight, the
@@ -348,6 +357,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     onWorksheetsChange,
     onBpmChange,
     onModeRequest,
+    onProjectInfoChange,
   },
   ref,
 ) {
@@ -358,7 +368,19 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   // Every worksheet's session; the current one's is brought up to date (see flushSheet) before it is read.
   const sessionsRef = useRef<Map<number, SheetSession>>(null!);
   sessionsRef.current ??= new Map(initial.worksheets.map((sheet) => [sheet.id, freshSession(sheet)]));
-  const [sheetList, setSheetList] = useState<WorksheetEntry[]>(() => initial.worksheets.map(({ id, name }) => ({ id, name })));
+  const [sheetList, setSheetList] = useState<WorksheetEntry[]>(() => initial.worksheets.map(entryOf));
+  /** The project's information text; the ref is read between renders. */
+  const [projectInfo, setProjectInfoState] = useState(initial.info ?? '');
+  const projectInfoRef = useRef(projectInfo);
+  const setProjectInfo = (info: string) => {
+    projectInfoRef.current = info;
+    setProjectInfoState(info);
+  };
+  const onProjectInfoChangeRef = useRef(onProjectInfoChange);
+  onProjectInfoChangeRef.current = onProjectInfoChange;
+  useEffect(() => {
+    onProjectInfoChangeRef.current?.(projectInfo);
+  }, [projectInfo]);
   const sheetListRef = useRef(sheetList);
   const [currentSheetId, setCurrentSheetId] = useState(initialSheet.id);
   const currentSheetIdRef = useRef(currentSheetId);
@@ -615,6 +637,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
         lanesCreated: lanesCreatedRef.current,
         worksheets: allSheets(),
         currentWorksheetId: currentSheetIdRef.current,
+        info: projectInfoRef.current,
       },
       bpm,
     };
@@ -630,7 +653,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       if (key !== history.presentKey) stepInputRef.current = input;
     }
     onChangeRef.current?.();
-  }, [rulers, lanes, blocks, chains, tempo, sheetList, currentSheetId, bpm]);
+  }, [rulers, lanes, blocks, chains, tempo, sheetList, currentSheetId, bpm, projectInfo]);
 
   const onWorksheetsChangeRef = useRef(onWorksheetsChange);
   onWorksheetsChangeRef.current = onWorksheetsChange;
@@ -1270,7 +1293,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   /** All worksheets in order, the current one up to date, with their names. */
   const allSheets = (): Worksheet[] => {
     flushSheet();
-    return sheetListRef.current.map(({ id, name }) => ({ ...sessionsRef.current.get(id)!.sheet, name }));
+    return sheetListRef.current.map(({ id, name, info }) => ({ ...sessionsRef.current.get(id)!.sheet, name, info }));
   };
 
   /** Shows a worksheet from its session, with the given lanes; playback stops. */
@@ -1316,7 +1339,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
     sessionsRef.current.set(session.sheet.id, session);
     const list = [...sheetListRef.current];
     const index = list.findIndex((entry) => entry.id === currentSheetIdRef.current);
-    list.splice(index + 1, 0, { id: session.sheet.id, name: session.sheet.name });
+    list.splice(index + 1, 0, entryOf(session.sheet));
     setSheets(list);
     bringIn(session, lanes);
   };
@@ -1329,8 +1352,9 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
   const copySheet = () => {
     flushSheet();
     const current = sessionsRef.current.get(currentSheetIdRef.current)!;
-    const name = sheetListRef.current.find((entry) => entry.id === current.sheet.id)?.name ?? '';
-    const copy = copyWorksheet(current.sheet, nextSheetIdRef.current++, copyName(name), nextBlockIdRef.current);
+    // The list has the current name and information text.
+    const entry = sheetListRef.current.find((entry) => entry.id === current.sheet.id);
+    const copy = copyWorksheet({ ...current.sheet, info: entry?.info ?? '' }, nextSheetIdRef.current++, copyName(entry?.name ?? ''), nextBlockIdRef.current);
     nextBlockIdRef.current = copy.nextBlockId;
     insertSheet(freshSession(copy.sheet));
   };
@@ -1349,6 +1373,10 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
 
   const renameSheet = (name: string) => {
     setSheets(sheetListRef.current.map((entry) => (entry.id === currentSheetIdRef.current ? { ...entry, name } : entry)));
+  };
+
+  const setSheetInfo = (info: string) => {
+    setSheets(sheetListRef.current.map((entry) => (entry.id === currentSheetIdRef.current ? { ...entry, info } : entry)));
   };
 
   /** The lanes and every worksheet, for lane commands, which work on all of them. */
@@ -2481,7 +2509,8 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       });
     }
     sessionsRef.current = sessions;
-    setSheets(state.worksheets.map(({ id, name }) => ({ id, name })));
+    setSheets(state.worksheets.map(entryOf));
+    setProjectInfo(state.info ?? '');
     lanesCreatedRef.current = state.lanesCreated;
     const target = sessions.get(state.currentWorksheetId) ?? sessions.get(state.worksheets[0].id)!;
     const { sheet } = target;
@@ -2553,6 +2582,7 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
         lanesCreated: lanesCreatedRef.current,
         worksheets: allSheets(),
         currentWorksheetId: currentSheetIdRef.current,
+        info: projectInfoRef.current,
       }),
       loadState: (state) => {
         const ids = nextIds(state);
@@ -2562,7 +2592,8 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
         nextSheetIdRef.current = ids.worksheet;
         lanesCreatedRef.current = state.lanesCreated;
         sessionsRef.current = new Map(state.worksheets.map((sheet) => [sheet.id, freshSession(sheet)]));
-        setSheets(state.worksheets.map(({ id, name }) => ({ id, name })));
+        setSheets(state.worksheets.map(entryOf));
+        setProjectInfo(state.info ?? '');
         setSelectedLaneId(null);
         // Opened or new work starts a new history, once it is there, with the BPM it comes with.
         restoringRef.current = true;
@@ -2575,6 +2606,8 @@ export const RulerWorkspace = forwardRef<RulerWorkspaceHandle, RulerWorkspacePro
       copyWorksheet: copySheet,
       switchWorksheet: switchSheet,
       renameWorksheet: renameSheet,
+      setSheetInfo,
+      setProjectInfo,
       deleteWorksheet: deleteSheet,
       setHighlightedPitch: (pitch) => {
         const id = layoutRef.current.highlightedId;

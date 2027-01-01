@@ -30,6 +30,7 @@ describe('cheat sheet', () => {
     expect(page).toContain('<kbd>Shift+drag</kbd>');
     expect(page).toContain('<kbd>Drag a handle</kbd>');
     expect(page).toContain('<kbd>Alt+drag</kbd>');
+    expect(page).toContain('show the sheet info');
     expect(page).not.toContain('close the tab');
     expect(page).toContain('<kbd>Shift+wheel</kbd>');
     for (const row of EVERYWHERE_KEYS) if (!row.notOnSheet) expect(page).toContain(escaped(row.brief));

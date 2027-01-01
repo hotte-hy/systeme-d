@@ -228,13 +228,27 @@ input.ratio-label:focus {
   --toolbar-panel-width: 300px;
   display: grid;
   flex: none;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: max-content minmax(0, var(--info-fr)) minmax(0, var(--help-fr));
+  transition: grid-template-columns 150ms ease-out;
   gap: 16px;
   padding: 8px 16px 10px;
 }
 
 .toolbar.tab-open {
+  grid-template-columns: max-content var(--toolbar-panel-width) minmax(0, var(--info-fr)) minmax(0, var(--help-fr));
+}
+
+/* With the info window hidden, the help window takes its room. */
+.toolbar.info-hidden {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.toolbar.tab-open.info-hidden {
   grid-template-columns: max-content var(--toolbar-panel-width) minmax(0, 1fr);
+}
+
+.info-window[hidden] {
+  display: none;
 }
 
 .toolbar-tabs {
@@ -386,6 +400,64 @@ input.ratio-label:focus {
 
 .toolbar-panel > .toolbar-button {
   grid-column: 1 / -1;
+}
+
+/*
+ * The info window, between the tabs and the help window: the project's or the current worksheet's information text,
+ * with a line saying whose it is. While the text is edited, it is framed and filled like a field the keys went to.
+ */
+.info-window {
+  contain: size;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 6px 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: text;
+}
+
+.info-window.editing {
+  border-color: var(--selected);
+  outline: 1px solid var(--selected);
+  background: var(--block-highlight-fill);
+}
+
+.info-source {
+  flex: none;
+  margin-bottom: 4px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.info-which {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.info-editing {
+  color: var(--selected);
+}
+
+.info-text {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--ink);
+  font: 14px/1.5 system-ui, sans-serif;
+  cursor: inherit;
+}
+
+.info-text::placeholder {
+  color: var(--muted);
 }
 
 /* The window for help messages, right of the tabs and the open tab: as high as the tabs, scrolling a longer text. */

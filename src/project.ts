@@ -23,6 +23,8 @@ export interface WorkspaceState {
   worksheets: Worksheet[];
   /** The worksheet shown. */
   currentWorksheetId: number;
+  /** The project's information text, plain text with line breaks; missing means empty. */
+  info?: string;
 }
 
 /** The tool bar's settings that are saved with the project. */
@@ -80,12 +82,15 @@ export function workKey(state: WorkspaceState, bpm: number): string {
   // Objects are written with their keys in order, so that the same work built in different ways gives the same key.
   const sorted = (_key: string, value: unknown) =>
     isObject(value) && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : value;
+  // A missing information text is the same as an empty one.
   return JSON.stringify({
     bpm,
+    info: state.info ?? '',
     lanes: state.lanes,
     lanesCreated: state.lanesCreated,
     worksheets: state.worksheets.map(({ view: _view, borders: _borders, rulers, ...sheet }) => ({
       ...sheet,
+      info: sheet.info ?? '',
       rulers: rulers.map(({ selected: _selected, ...ruler }) => ruler),
     })),
   }, sorted);
@@ -118,8 +123,9 @@ export function parseProject(text: string): ProjectDocument {
   if (data.version !== PROJECT_VERSION && data.version !== 2 && data.version !== 1) {
     throw new Error(`Unsupported project version ${JSON.stringify(data.version)}; expected ${PROJECT_VERSION}.`);
   }
-  const { name, bpm, lanes, lanesCreated, settings } = data;
+  const { name, bpm, lanes, lanesCreated, settings, info } = data;
   check(typeof name === 'string', 'name');
+  check(info === undefined || typeof info === 'string', 'info');
   check(bpm === undefined || isBpm(bpm), 'bpm');
   check(settings === undefined || isObject(settings), 'settings');
   const setting = <T>(key: keyof ProjectSettings, valid: (value: unknown) => value is T): T => {
@@ -168,6 +174,8 @@ export function parseProject(text: string): ProjectDocument {
     lanesCreated,
     worksheets,
     currentWorksheetId,
+    // Projects saved before the information texts have none, which is the same as an empty one.
+    ...(typeof info === 'string' ? { info } : {}),
   };
   checkReferences(doc);
   return doc;
@@ -176,10 +184,11 @@ export function parseProject(text: string): ProjectDocument {
 /** Reads a worksheet; error messages name its fields with `prefix` before them. */
 function parseWorksheet(data: unknown, prefix: string): Worksheet {
   check(isObject(data), 'worksheets');
-  const { id, name, rulers, blocks, chains, segments, tempo, view, borders } = data;
+  const { id, name, rulers, blocks, chains, segments, tempo, view, borders, info } = data;
   const field = (name: string) => `${prefix}${name}`;
   check(isCount(id), field('id'));
   check(typeof name === 'string', field('name'));
+  check(info === undefined || typeof info === 'string', field('info'));
   check(Array.isArray(rulers) && rulers.every(isRuler), field('rulers'));
   check(Array.isArray(blocks) && blocks.every(isBlock), field('blocks'));
   check(Array.isArray(chains) && chains.every(isPooledChain), field('chains'));
@@ -193,6 +202,8 @@ function parseWorksheet(data: unknown, prefix: string): Worksheet {
   return {
     id,
     name,
+    // Worksheets saved before the information texts have none, which is the same as an empty one.
+    ...(typeof info === 'string' ? { info } : {}),
     // Projects saved when the main ruler couldn't be selected may have no ruler selected: then the main ruler is.
     rulers: withSelection(rulers),
     // Blocks saved before they had a pitch, a text, a lyric or a chord get the defaults.

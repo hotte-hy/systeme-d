@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { DRUMS, drumFor, type Drum } from './drums';
 import { DEFAULT_MODE, isOverlayMode, MODE_COMMANDS, type Command, MODE_KEYS, MODE_LABELS, MODE_SUMMARIES, MODES, readModeKey, type Mode } from './modes';
@@ -25,7 +26,7 @@ const HELP_SCROLL_STEP_PX = 60;
  * The tabs of the tool bar, stacked on its left. At most one is open: its controls then show in a stack right of the
  * tabs, and the help window takes the rest of the width.
  */
-const TOOLBAR_TABS = ['mode', 'transport', 'rectangles', 'lanes', 'sheet', 'project'] as const;
+const TOOLBAR_TABS = ['mode', 'transport', 'rectangles', 'lanes', 'sheet', 'project', 'info'] as const;
 type ToolbarTab = (typeof TOOLBAR_TABS)[number];
 /**
  * Three tabs are buttons without controls of their own, and scroll with the others: Show borders (or Hide borders)
@@ -52,6 +53,7 @@ const TAB_LABELS: Record<ToolbarTab, string> = {
   lanes: 'Lanes',
   sheet: 'Sheet',
   project: 'Project',
+  info: 'Info',
 };
 
 const TAB_HELP: Record<ToolbarTab, string> = {
@@ -61,6 +63,7 @@ const TAB_HELP: Record<ToolbarTab, string> = {
   lanes: 'New lanes, key and sound of the selected lane, segmentation and the BPM lane. Click again, or press Esc, to close',
   sheet: 'Name, new sheet, copy, MIDI and score export of the worksheet. Click again, or press Esc, to close',
   project: 'Name, save, open and new. Click again, or press Esc, to close',
+  info: "Show the project's or the current worksheet's information text in the info window. Click again, or press Esc, to close",
 };
 
 interface ToolbarProps {
@@ -143,6 +146,12 @@ interface ToolbarProps {
   onCopySheet: () => void;
   /** While true, e.g. while the list of worksheets is open, the tool bar leaves the keys alone. */
   keysTaken: boolean;
+  /** The project's information text, shown and edited in the info window. */
+  projectInfo: string;
+  onProjectInfoChange: (info: string) => void;
+  /** The current worksheet's information text. */
+  sheetInfo: string;
+  onSheetInfoChange: (info: string) => void;
 }
 
 /** Highest pitch first, so that up in the list is up in pitch, like rolling the wheel away from you. */
@@ -211,6 +220,10 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   onNewSheet,
   onCopySheet,
   keysTaken,
+  projectInfo,
+  onProjectInfoChange,
+  sheetInfo,
+  onSheetInfoChange,
 }, ref) {
   const sheetInputRef = useRef<HTMLInputElement>(null);
   const keysTakenRef = useRef(keysTaken);
@@ -228,6 +241,40 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   const modeRef = useRef(mode);
   const modePendingRef = useRef(modePending);
   const helpRef = useRef<HTMLDivElement>(null);
+  /** Which text the info window shows; not saved. */
+  const [infoShown, setInfoShown] = useState<'project' | 'sheet'>('project');
+  const infoText = infoShown === 'project' ? projectInfo : sheetInfo;
+  /** The info window is hidden, and the help window takes its room; not saved. */
+  const [infoHidden, setInfoHidden] = useState(false);
+  /** Shows a text in the info window, showing the window if it is hidden. */
+  const showInfo = (which: 'project' | 'sheet') => {
+    setInfoShown(which);
+    setInfoHidden(false);
+  };
+  /** Hides the info window; an edit going on ends. */
+  const hideInfo = () => {
+    infoTextRef.current?.blur();
+    setInfoHidden(true);
+  };
+  /** The info text is being edited: the text box has the keys. */
+  const [infoEditing, setInfoEditingState] = useState(false);
+  const infoEditingRef = useRef(false);
+  const setInfoEditing = (editing: boolean) => {
+    infoEditingRef.current = editing;
+    setInfoEditingState(editing);
+  };
+  const infoTextRef = useRef<HTMLTextAreaElement>(null);
+  /** Which of the info and help windows gets two thirds of their room: the one the mouse pointer entered last. */
+  const [wide, setWide] = useState<'info' | 'help'>('help');
+  /** Edits the text shown in the info window, with the cursor at its end. */
+  const startInfoEdit = () => {
+    // A hidden window is shown first, as the text box can only take the keys once it is there.
+    flushSync(() => setInfoHidden(false));
+    const text = infoTextRef.current;
+    if (!text) return;
+    text.focus();
+    text.setSelectionRange(text.value.length, text.value.length);
+  };
   /** The open tab, or null while only the tabs show; the key listener reads the ref. */
   const [openTab, setOpenTabState] = useState<ToolbarTab | null>(null);
   const openTabRef = useRef(openTab);
@@ -482,7 +529,10 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
       // only leaves the field.
       if (e.key === 'Escape' && openTabRef.current !== null && !e.isComposing && !keysTakenRef.current) {
         const target = e.target instanceof Element ? e.target : null;
-        const inField = !!target?.closest('.toolbar-panel') && (target.matches('input, textarea') || target === pitchSelectRef.current);
+        // In the info window, Esc only ends editing.
+        const inField =
+          (!!target?.closest('.toolbar-panel') && (target.matches('input, textarea') || target === pitchSelectRef.current)) ||
+          target === infoTextRef.current;
         if (!inField) {
           e.preventDefault();
           e.stopPropagation();
@@ -537,6 +587,9 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         else if (command.action === 'text') startText();
         else if (command.action === 'lyric') startLyric();
         else if (command.action === 'sheetName') startSheetName();
+        else if (command.action === 'showInfo') showInfo(command.of);
+        else if (command.action === 'hideInfo') hideInfo();
+        else if (command.action === 'editInfo') startInfoEdit();
         else if (command.action === 'chord') startChord();
         else if (command.action === 'drum') chooseDrum(command.drum);
         else {
@@ -582,7 +635,10 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   };
 
   return (
-    <footer className={openTab === null ? 'toolbar' : 'toolbar tab-open'}>
+    <footer
+      className={['toolbar', openTab !== null && 'tab-open', infoHidden && 'info-hidden'].filter(Boolean).join(' ')}
+      style={{ '--info-fr': wide === 'info' ? '2fr' : '1fr', '--help-fr': wide === 'info' ? '1fr' : '2fr' } as CSSProperties}
+    >
       {mode === 'help' && <HelpOverlay ref={helpRef} />}
       {mode === 'about' && <AboutOverlay />}
       {mode === 'why' && <TextOverlay ref={helpRef} text={whyText} className="why-overlay" label="Why Système D" />}
@@ -1156,13 +1212,91 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
           }}
         />
         </div>
+        <div className="toolbar-panel" role="tabpanel" id="toolbar-panel-info" aria-labelledby="toolbar-tab-info" hidden={openTab !== 'info'}>
+          <button
+            type="button"
+            className={!infoHidden && infoShown === 'project' ? 'toolbar-button toggle on' : 'toolbar-button toggle'}
+            aria-pressed={!infoHidden && infoShown === 'project'}
+            data-help="Show the project's information text in the info window (p in info mode)"
+            onClick={() => showInfo('project')}
+          >
+            Project information
+          </button>
+          <button
+            type="button"
+            className={!infoHidden && infoShown === 'sheet' ? 'toolbar-button toggle on' : 'toolbar-button toggle'}
+            aria-pressed={!infoHidden && infoShown === 'sheet'}
+            data-help="Show the current worksheet's information text in the info window (s in info mode)"
+            onClick={() => showInfo('sheet')}
+          >
+            Sheet information
+          </button>
+          <button
+            type="button"
+            className={infoHidden ? 'toolbar-button toggle on' : 'toolbar-button toggle'}
+            aria-pressed={infoHidden}
+            data-help="Hide the info window, so that the help window takes its room (h in info mode); the other two buttons show it again"
+            onClick={hideInfo}
+          >
+            Hide information
+          </button>
+        </div>
       </div>
+      {/* The info window: the project's or the current worksheet's information text, edited after a click into it or e
+          in info mode, until Esc or a click elsewhere. */}
+      <section
+        className={infoEditing ? 'info-window editing' : 'info-window'}
+        hidden={infoHidden}
+        onPointerEnter={() => setWide('info')}
+        onMouseDown={(e) => {
+          if (openTabRef.current !== null) setTab(null);
+          // A click on the title line edits too.
+          if (e.target !== infoTextRef.current) {
+            e.preventDefault();
+            startInfoEdit();
+          }
+        }}
+      >
+        <div className="info-source">
+          <span className="info-which">{infoShown === 'project' ? 'Project info' : 'Sheet info'}</span>
+          {': '}
+          {infoShown === 'project' ? projectName : sheetName}
+          {infoEditing && <span className="info-editing"> · editing; Esc ends</span>}
+        </div>
+        <textarea
+          ref={infoTextRef}
+          className="info-text"
+          value={infoText}
+          readOnly={!infoEditing}
+          spellCheck={infoEditing}
+          aria-label={infoShown === 'project' ? "The project's information text" : "The worksheet's information text"}
+          placeholder={infoShown === 'project' ? 'No notes for this project yet. Click to write some.' : 'No notes for this worksheet yet. Click to write some.'}
+          data-help={
+            infoEditing
+              ? 'Type the information text; Esc or a click elsewhere ends editing, and z undoes the whole edit at once'
+              : `The ${infoShown === 'project' ? "project's" : "current worksheet's"} information text; click to edit it. The Info tab or p and s in info mode switch between the project's and the worksheet's`
+          }
+          onFocus={() => {
+            setInfoEditing(true);
+            setWide('info');
+          }}
+          onBlur={() => setInfoEditing(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') e.currentTarget.blur();
+          }}
+          onChange={(e) => (infoShown === 'project' ? onProjectInfoChange : onSheetInfoChange)(e.target.value)}
+        />
+      </section>
       {/* The help window: information about the rectangle under the mouse pointer; else a warning, shown inverted; else
           the explanation of the element under the mouse pointer; else how to find help. */}
       <aside
         className={rectangleInfo === undefined && warning !== undefined ? 'toolbar-help warning' : 'toolbar-help'}
         onMouseDown={() => {
           if (openTabRef.current !== null) setTab(null);
+        }}
+        onPointerEnter={() => {
+          // While the info text is edited, the info window keeps the room.
+          if (!infoEditingRef.current) setWide('help');
         }}
       >
         <div aria-live="polite">
@@ -1179,6 +1313,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             <p className="hint">With the mouse:</p>
             <ul className="hint">
               <li>Click a tab on the left of the tool bar to show its controls; click it again, click this window or press Esc to close it. Clicks in the work leave it open.</li>
+              <li>Click the info window, left of this one, to edit the project's or the worksheet's information text shown there; Esc or a click elsewhere ends editing. The Info tab switches between the two texts, or hides the window. The window under the mouse pointer gets the most room.</li>
               <li>Roll the wheel over the tabs, or click the arrows above and below them, to show more tabs, one at a time.</li>
               <li>Drag, or roll the wheel, to move along the rulers.</li>
               <li>Click a ruler to select it.</li>

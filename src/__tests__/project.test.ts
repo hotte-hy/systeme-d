@@ -84,6 +84,24 @@ describe('project documents', () => {
     expect(() => parseProject(withSheetField('borders', { left: 1 }))).toThrow(/borders/);
   });
 
+  it('keep the information texts, with line breaks; files without them have none', () => {
+    const noted = toDocument('Song', { ...state, info: 'Key of D\nfor the choir', worksheets: [{ ...sheet, info: 'intro\n\nverse' }, state.worksheets[1]] });
+    const parsed = parseProject(serializeProject(noted));
+    expect(parsed.info).toBe('Key of D\nfor the choir');
+    expect(parsed.worksheets.map((s) => s.info)).toEqual(['intro\n\nverse', undefined]);
+    expect(parseProject(serializeProject(doc)).info).toBeUndefined();
+    expect(() => parseProject(withField('info', 3))).toThrow(/info/);
+    expect(() => parseProject(withSheetField('info', []))).toThrow(/info/);
+  });
+
+  it('have a key for undo that changes with the information texts, a missing text being an empty one', () => {
+    const key = workKey(state, 120);
+    expect(workKey({ ...state, info: '' }, 120)).toBe(key);
+    expect(workKey({ ...state, worksheets: [{ ...sheet, info: '' }, state.worksheets[1]] }, 120)).toBe(key);
+    expect(workKey({ ...state, info: 'x' }, 120)).not.toBe(key);
+    expect(workKey({ ...state, worksheets: [{ ...sheet, info: 'x' }, state.worksheets[1]] }, 120)).not.toBe(key);
+  });
+
   it('have a key for undo that ignores the current worksheet, the views, the borders, the selected ruler and the order of keys', () => {
     const key = workKey(state, 120);
     const reordered = { ...state, worksheets: state.worksheets.map(({ view, blocks, ...sheet }) => ({ view: { ...view, offsetX: 9 }, ...sheet, blocks: blocks.map((b) => Object.fromEntries(Object.entries(b).reverse()) as typeof b) })) };

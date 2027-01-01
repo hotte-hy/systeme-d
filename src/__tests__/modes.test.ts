@@ -77,6 +77,21 @@ describe('sheet mode', () => {
   });
 });
 
+describe('info mode', () => {
+  it('is set with "m i", shows the project or sheet information with p and s, edits it with e, and undoes', () => {
+    expect(readModeKey(true, 'i')).toMatchObject({ mode: 'info' });
+    expect(MODE_COMMANDS.info).toEqual({
+      p: { action: 'showInfo', of: 'project' },
+      s: { action: 'showInfo', of: 'sheet' },
+      e: { action: 'editInfo' },
+      h: { action: 'hideInfo' },
+      z: { action: 'undo' },
+      y: { action: 'redo' },
+    });
+    expect(HELP_ORDER).toContain('info');
+  });
+});
+
 describe('content mode', () => {
   it('is set with "m c", moves the highlight with h, j, k and l and goes to the fields with p and t', () => {
     expect(readModeKey(true, 'c')).toMatchObject({ mode: 'content' });

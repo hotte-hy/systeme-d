@@ -17,7 +17,7 @@
 
 import { DRUMS, type Drum } from './drums';
 
-export const MODES = ['depeche', 'content', 'help', 'extension', 'lane', 'ruler', 'border', 'focus', 'transport', 'next', 'pattern', 'sheet', 'about', 'why', 'what'] as const;
+export const MODES = ['depeche', 'content', 'help', 'extension', 'lane', 'ruler', 'border', 'focus', 'transport', 'next', 'pattern', 'sheet', 'info', 'about', 'why', 'what'] as const;
 export type Mode = (typeof MODES)[number];
 
 export const DEFAULT_MODE: Mode = 'depeche';
@@ -38,6 +38,7 @@ export const MODE_LABELS: Record<Mode, string> = {
   about: 'About',
   why: 'Why',
   what: 'What',
+  info: 'Info',
 };
 
 /** The key that follows "m" to set each mode. */
@@ -57,6 +58,7 @@ export const MODE_KEYS: Record<Mode, string> = {
   about: 'a',
   why: 'y',
   what: 'w',
+  info: 'i',
 };
 
 /** What each mode is for, in a few words. */
@@ -76,6 +78,7 @@ export const MODE_SUMMARIES: Record<Mode, string> = {
   next: 'add rectangles and empty spaces one after the other, to the right of the highlighted rectangle',
   pattern: 'choose rectangles of some lanes between the borders, copy (or cut) them as a pattern and paste it into empty space, or integrate its rectangles one by one into the empty places among others, or overwrite or trim the rectangles in its way, once or several times in a row; a copied pattern can be pasted in another worksheet',
   sheet: 'create, copy, rename, delete and go to worksheets. Each has its own sub-rulers, rectangles, segment lines, view and borders, and is exported on its own; the lanes, the BPM and the mode are shared',
+  info: 'show and edit the information texts of the project and of the current worksheet in the info window, left of the help window; they are saved with the project',
 };
 
 /** What each mode is for, in two or three words, for the cheat sheet. */
@@ -95,6 +98,7 @@ export const MODE_BRIEFS: Record<Mode, string> = {
   next: 'add one after the other',
   pattern: 'copy and paste patterns',
   sheet: 'manage worksheets',
+  info: 'project and sheet notes',
 };
 
 /** Help, about, why and what mode show a box over the work; leaving them goes back to the mode before, as it was. */
@@ -102,7 +106,7 @@ export const OVERLAY_MODES: readonly Mode[] = ['help', 'about', 'why', 'what'];
 export const isOverlayMode = (mode: Mode) => OVERLAY_MODES.includes(mode);
 
 /** The order of the modes in the help overlay: help first. */
-export const HELP_ORDER: Mode[] = ['help', 'about', 'why', 'what', 'sheet', 'extension', 'lane', 'ruler', 'border', 'focus', 'transport', 'depeche', 'content', 'next', 'pattern'];
+export const HELP_ORDER: Mode[] = ['help', 'about', 'why', 'what', 'sheet', 'info', 'extension', 'lane', 'ruler', 'border', 'focus', 'transport', 'depeche', 'content', 'next', 'pattern'];
 
 /** What a key does in a mode. Offsets are positive downwards. */
 export type Command =
@@ -152,7 +156,10 @@ export type Command =
   | { action: 'newSheet' }
   | { action: 'sheetName' }
   | { action: 'goSheet' }
-  | { action: 'deleteSheet' };
+  | { action: 'deleteSheet' }
+  | { action: 'showInfo'; of: 'project' | 'sheet' }
+  | { action: 'editInfo' }
+  | { action: 'hideInfo' };
 
 interface Binding {
   key: string;
@@ -436,6 +443,17 @@ const BINDINGS: Record<Mode, Binding[]> = {
       description: 'show the list of worksheets: j and k move the selection, Enter goes to the selected worksheet, Esc closes the list',
     },
     { key: 'd', command: { action: 'deleteSheet' }, brief: 'delete the worksheet', description: 'delete the worksheet; z brings it back. The last one cannot be deleted' },
+  ],
+  info: [
+    { key: 'p', command: { action: 'showInfo', of: 'project' }, brief: 'show the project info', description: "show the project's information text in the info window, showing the window if it is hidden" },
+    { key: 's', command: { action: 'showInfo', of: 'sheet' }, brief: 'show the sheet info', description: "show the current worksheet's information text in the info window, showing the window if it is hidden" },
+    {
+      key: 'e',
+      command: { action: 'editInfo' }, brief: 'edit the info shown',
+      description:
+        'edit the text shown in the info window, with the cursor at its end, as a click into the window does, showing the window if it is hidden; Esc or a click elsewhere ends editing, and z undoes the whole edit at once',
+    },
+    { key: 'h', command: { action: 'hideInfo' }, brief: 'hide the info window', description: 'hide the info window, so that the help window takes its room; p, s and e show it again' },
   ],
 };
 

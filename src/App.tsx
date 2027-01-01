@@ -107,7 +107,10 @@ export function App() {
   const [chord, setChord] = useState<Chord | undefined>();
   const [worksheets, setWorksheets] = useState<WorksheetEntry[]>([]);
   const [sheetId, setSheetId] = useState<number | undefined>();
-  const sheetName = worksheets.find((sheet) => sheet.id === sheetId)?.name ?? '';
+  const currentSheetEntry = worksheets.find((sheet) => sheet.id === sheetId);
+  const sheetName = currentSheetEntry?.name ?? '';
+  /** The project's information text, as the workspace keeps it. */
+  const [projectInfo, setProjectInfo] = useState('');
   /** The list of worksheets that g in sheet mode shows. */
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -257,6 +260,7 @@ export function App() {
           setWorksheets(list);
           setSheetId(id);
         }}
+        onProjectInfoChange={setProjectInfo}
         onSelectedLaneChange={(lane) => {
           setLaneKey(lane?.key);
           setLaneSound(lane?.sound);
@@ -325,6 +329,10 @@ export function App() {
         onSheetNameChange={(name) => workspaceRef.current?.renameWorksheet(name)}
         onNewSheet={() => workspaceRef.current?.newWorksheet()}
         onCopySheet={() => workspaceRef.current?.copyWorksheet()}
+        projectInfo={projectInfo}
+        onProjectInfoChange={(info) => workspaceRef.current?.setProjectInfo(info)}
+        sheetInfo={currentSheetEntry?.info ?? ''}
+        onSheetInfoChange={(info) => workspaceRef.current?.setSheetInfo(info)}
         keysTaken={pickerOpen}
       />
       {pickerOpen && sheetId !== undefined && (

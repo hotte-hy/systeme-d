@@ -29,6 +29,11 @@ describe('worksheets', () => {
     expect(sheet.segments[2]).toEqual([3]);
   });
 
+  it('copy the information text; a new worksheet has none', () => {
+    expect(copyWorksheet({ ...emptyWorksheet(1, 'Verse', view), info: 'slow\nquiet' }, 5, 'Verse copy', 1).sheet.info).toBe('slow\nquiet');
+    expect(emptyWorksheet(1, 'Verse', view).info ?? '').toBe('');
+  });
+
   it('are named "Sheet <n>" with a number not taken yet', () => {
     expect(newWorksheetName(['Sheet 1'])).toBe('Sheet 2');
     expect(newWorksheetName(['Sheet 2', 'Intro'])).toBe('Sheet 3');
