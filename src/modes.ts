@@ -170,6 +170,8 @@ export interface KeyHelp {
   description: string;
   /** A few words for the cheat sheet. */
   brief: string;
+  /** Shown in the help overview only, not on the cheat sheet, which has no room left in its Everywhere box. */
+  notOnSheet?: true;
 }
 
 /** The commands of lane and ruler mode; "lane" or "ruler" is filled in. */
@@ -213,7 +215,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
     { key: 'l', command: { action: 'highlight', direction: 'right' }, brief: 'highlight right', description: 'highlight the rectangle to the right on the same lane' },
     { key: 'j', command: { action: 'highlight', direction: 'down' }, brief: 'highlight down', description: 'highlight the nearest rectangle on the next lane below that has rectangles' },
     { key: 'k', command: { action: 'highlight', direction: 'up' }, brief: 'highlight up', description: 'highlight the nearest rectangle on the next lane above that has rectangles' },
-    { key: 'g', command: { action: 'mark' }, brief: 'go to the Mark field', description: 'go to the Mark field; type a mark of the main ruler and press Enter to scroll there' },
+    { key: 'g', command: { action: 'mark' }, brief: 'go to the Mark field', description: 'go to the Mark field, opening the Misc tab of the tool bar; type a mark of the main ruler and press Enter to scroll there' },
     {
       key: 'c',
       command: { action: 'copy' }, brief: 'copy the rectangle',
@@ -237,24 +239,24 @@ const BINDINGS: Record<Mode, Binding[]> = {
       key: 'p',
       command: { action: 'pitch' }, brief: 'edit the pitch or drum',
       description:
-        'go to the Pitch field of the highlighted rectangle; type <octave><letter><accidental>, e.g. 5a# or 3bb, and press Enter. In a drum lane, choose the drum with the arrow keys or the drum keys and press Enter',
+        'go to the Pitch field of the highlighted rectangle, opening the Rectangles tab; type <octave><letter><accidental>, e.g. 5a# or 3bb, and press Enter. In a drum lane, choose the drum with the arrow keys or the drum keys and press Enter',
     },
     {
       key: 'v',
       command: { action: 'chord' }, brief: 'edit the chord',
       description:
-        'go to the Chord field of the highlighted rectangle, in a lane with a waveform sound: whole numbers separated by spaces, each a note that many semitones above the pitch, e.g. 4 7 for a major chord; empty for a single note',
+        'go to the Chord field of the highlighted rectangle, opening the Rectangles tab, in a lane with a waveform sound: whole numbers separated by spaces, each a note that many semitones above the pitch, e.g. 4 7 for a major chord; empty for a single note',
     },
     {
       key: 't',
       command: { action: 'text' }, brief: 'edit the X-SAMPA',
-      description: 'go to the X-SAMPA field of the highlighted rectangle, in a voice lane, to edit what it sings in phonetic notation',
+      description: 'go to the X-SAMPA field of the highlighted rectangle, opening the Rectangles tab, in a voice lane, to edit what it sings in phonetic notation',
     },
     {
       key: 'n',
       command: { action: 'lyric' }, brief: 'edit the lyric',
       description:
-        'go to the Lyric field of the highlighted rectangle, in a voice lane, to edit its lyric in the normal spelling of its language; it is not sung, but the MIDI and LilyPond exports take it',
+        'go to the Lyric field of the highlighted rectangle, opening the Rectangles tab, in a voice lane, to edit its lyric in the normal spelling of its language; it is not sung, but the MIDI and LilyPond exports take it',
     },
     ...drumBindings(),
     {
@@ -427,7 +429,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
       description: 'copy the worksheet, with its sub-rulers, rectangles, segment lines, view and borders, and go to the copy, which comes after it',
     },
     { key: 'n', command: { action: 'newSheet' }, brief: 'new worksheet', description: 'create a new empty worksheet after this one, with only the main ruler, and go to it' },
-    { key: 's', command: { action: 'sheetName' }, brief: 'rename the worksheet', description: 'go to the Sheet field to rename the worksheet; Enter or Esc leaves it' },
+    { key: 's', command: { action: 'sheetName' }, brief: 'rename the worksheet', description: 'go to the Name field of the Sheet tab to rename the worksheet; Enter or Esc leaves it' },
     {
       key: 'g',
       command: { action: 'goSheet' }, brief: 'go to a worksheet',
@@ -439,6 +441,11 @@ const BINDINGS: Record<Mode, Binding[]> = {
 
 /** Keys handled by the rulers themselves in (almost) every mode, for the "Everywhere" parts of the help and cheat sheet. */
 export const EVERYWHERE_KEYS: KeyHelp[] = [
+  {
+    keys: 'Esc', brief: 'close the tab', notOnSheet: true,
+    description:
+      'close the open tab of the tool bar, before Esc does anything in the mode. In a text field of the tab, Esc first only leaves the field; a tab that a key such as g or p opened closes when its field is left',
+  },
   {
     keys: 'Arrow keys', brief: 'move the highlight',
     description:

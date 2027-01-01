@@ -46,9 +46,9 @@ A rectangle is one sound in a lane. Each of its two edges sits on a mark of a ru
 - X-SAMPA: the sounds a voice lane sings, written in the X-SAMPA phonetic alphabet;
 - a lyric: the words in their normal spelling, which go into the MIDI and LilyPond exports.
 
-One rectangle at a time can be highlighted. The fields in the Rectangles row of the tool bar show and change the highlighted rectangle.
+One rectangle at a time can be highlighted. The fields in the Rectangles tab of the tool bar show and change the highlighted rectangle.
 
-There is one clipboard: c in depeche mode copies the highlighted rectangle into it, and c or x in pattern mode the chosen rectangles, as a pattern. Whatever was copied last can be pasted in either mode, also in another worksheet; pattern mode can also integrate it, overwrite with it or trim with it. Depeche mode only pastes into empty space; integrating, overwriting and trimming are pattern mode's. When you paste, the placement decides where the edges go. Choose it in the Placement field of the Rectangles row, or switch it with r in pattern mode.
+There is one clipboard: c in depeche mode copies the highlighted rectangle into it, and c or x in pattern mode the chosen rectangles, as a pattern. Whatever was copied last can be pasted in either mode, also in another worksheet; pattern mode can also integrate it, overwrite with it or trim with it. Depeche mode only pastes into empty space; integrating, overwriting and trimming are pattern mode's. When you paste, the placement decides where the edges go. Choose it in the Placement field of the Rectangles tab, or switch it with r in pattern mode.
 
 - **Exact**, the default: every edge stays on its own ruler. The paste cursor only stops where that is possible, so the pasted copy sounds exactly like the original.
 - **Free**: the cursor moves along the selected ruler and lengths stay the same. An edge that lands off its ruler's marks moves to the coarsest ruler that has a mark there.
@@ -83,7 +83,7 @@ The two overlap widely. Neither covers everything on its own yet, but together t
 
 ## Modes
 
-Modes decide what the keys do. You switch modes by typing "m" and then the mode's key, for example "m h" for the overview of all keys. The current mode is always shown in the Mode field of the tool bar.
+Modes decide what the keys do. You switch modes by typing "m" and then the mode's key, for example "m h" for the overview of all keys. The current mode is always shown in the top right corner of the help window; the Mode field is in the Misc tab of the tool bar.
 
 - **m d, depeche**: the everyday mode: highlight, copy and paste rectangles, delete them with d, and recreate their ruler with r.
 - **m c, content**: set the pitch, chord, X-SAMPA, lyric and drum of rectangles by typing.

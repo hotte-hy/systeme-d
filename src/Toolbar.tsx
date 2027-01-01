@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { DRUMS, drumFor, type Drum } from './drums';
 import { DEFAULT_MODE, isMode, isOverlayMode, MODE_COMMANDS, type Command, MODE_KEYS, MODE_LABELS, MODES, readModeKey, type Mode } from './modes';
 import { isKey, MAJOR_KEYS, MINOR_KEYS, type Key } from './keys';
@@ -19,6 +19,29 @@ import { useHoverHelp } from './hoverHelp';
 
 /** How far j and k scroll the help, why and what overlays. */
 const HELP_SCROLL_STEP_PX = 60;
+
+/**
+ * The tabs of the tool bar, stacked on its left. At most one is open: its controls then show in a stack right of the
+ * tabs, and the help window takes the rest of the width.
+ */
+const TOOLBAR_TABS = ['misc', 'rectangles', 'lanes', 'sheet', 'project'] as const;
+type ToolbarTab = (typeof TOOLBAR_TABS)[number];
+
+const TAB_LABELS: Record<ToolbarTab, string> = {
+  misc: 'Misc',
+  rectangles: 'Rectangles',
+  lanes: 'Lanes',
+  sheet: 'Sheet',
+  project: 'Project',
+};
+
+const TAB_HELP: Record<ToolbarTab, string> = {
+  misc: 'Mode, Mark, Play, Loop, BPM and the borders. Click again, or press Esc, to close',
+  rectangles: 'Pitch, chord, X-SAMPA and lyric of the highlighted rectangle, and the placement for pasting. Click again, or press Esc, to close',
+  lanes: 'New lanes, key and sound of the selected lane, segmentation and the BPM lane. Click again, or press Esc, to close',
+  sheet: 'Name, new sheet, copy, MIDI and score export of the worksheet. Click again, or press Esc, to close',
+  project: 'Name, save, open, new and help. Click again, or press Esc, to close',
+};
 
 interface ToolbarProps {
   onGoToMark: (mark: number) => void;
@@ -185,6 +208,32 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   const modeRef = useRef(mode);
   const modePendingRef = useRef(modePending);
   const helpRef = useRef<HTMLDivElement>(null);
+  /** The open tab, or null while only the tabs show; the key listener reads the ref. */
+  const [openTab, setOpenTabState] = useState<ToolbarTab | null>(null);
+  const openTabRef = useRef(openTab);
+  /** The open tab was opened by a key that went to one of its fields; leaving its fields closes it again. */
+  const openedByKeyRef = useRef(false);
+  /** Focuses a field of a tab a key has just opened, once its controls are shown. */
+  const afterOpenRef = useRef<(() => void) | null>(null);
+  const setTab = (tab: ToolbarTab | null, byKey = false) => {
+    openTabRef.current = tab;
+    openedByKeyRef.current = byKey;
+    setOpenTabState(tab);
+  };
+  /** A key goes to a field of the tab: opens the tab if it isn't open, then focuses the field. */
+  const openTabFor = (tab: ToolbarTab, focus: () => void) => {
+    if (openTabRef.current === tab) {
+      focus();
+      return;
+    }
+    setTab(tab, true);
+    afterOpenRef.current = focus;
+  };
+  useLayoutEffect(() => {
+    const focus = afterOpenRef.current;
+    afterOpenRef.current = null;
+    focus?.();
+  }, [openTab]);
   /** The mode before help, about, why or what mode, which Escape goes back to. */
   const modeBeforeHelpRef = useRef<Mode>(DEFAULT_MODE);
   const onCommandRef = useRef(onCommand);
@@ -268,10 +317,11 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   }, [bpm]);
 
   /** Focuses the Mark field with its text selected for typing over. */
-  const focusMark = () => {
-    markInputRef.current?.focus();
-    markInputRef.current?.select();
-  };
+  const focusMark = () =>
+    openTabFor('misc', () => {
+      markInputRef.current?.focus();
+      markInputRef.current?.select();
+    });
 
   /**
    * Content mode's p: in a drum lane the Pitch list takes the keys, to choose a drum with the arrow keys or the drum
@@ -282,8 +332,10 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
     if (pitch === undefined) return false;
     if (drums) {
       if (document.activeElement !== pitchSelectRef.current) setDrumEntry(drumFor(pitch).pitch);
-      pitchSelectRef.current?.focus();
+      openTabFor('rectangles', () => pitchSelectRef.current?.focus());
     } else {
+      // The field for typing the pitch focuses itself when it appears.
+      openTabFor('rectangles', () => {});
       setPitchEntry('');
       setPitchEntryInvalid(false);
     }
@@ -296,41 +348,50 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
     const drum = DRUMS.find((d) => d.name === name);
     if (pitch === undefined || !drums || !drum) return;
     setDrumEntry(drum.pitch);
-    pitchSelectRef.current?.focus();
+    openTabFor('rectangles', () => pitchSelectRef.current?.focus());
   };
 
   /** Content mode's v: the Chord field takes the keys, if the highlighted rectangle is in a lane with a waveform. */
   const startChord = () => {
     if (!fieldsRef.current.chordEditable) return;
-    chordInputRef.current?.focus();
-    chordInputRef.current?.select();
+    openTabFor('rectangles', () => {
+      chordInputRef.current?.focus();
+      chordInputRef.current?.select();
+    });
   };
 
   /** Content mode's t: the X-SAMPA field takes the keys, if the highlighted rectangle is in a voice lane. */
   const startText = () => {
     if (!fieldsRef.current.textEditable) return;
-    textInputRef.current?.focus();
-    textInputRef.current?.select();
+    openTabFor('rectangles', () => {
+      textInputRef.current?.focus();
+      textInputRef.current?.select();
+    });
   };
 
   /** Content mode's n: the Lyric field takes the keys, if the highlighted rectangle is in a voice lane. */
   const startLyric = () => {
     if (!fieldsRef.current.textEditable) return;
-    lyricInputRef.current?.focus();
-    lyricInputRef.current?.select();
+    openTabFor('rectangles', () => {
+      lyricInputRef.current?.focus();
+      lyricInputRef.current?.select();
+    });
   };
 
   /** Sheet mode's s: the Sheet field takes the keys, to rename the worksheet. */
-  const startSheetName = () => {
-    sheetInputRef.current?.focus();
-    sheetInputRef.current?.select();
-  };
+  const startSheetName = () =>
+    openTabFor('sheet', () => {
+      sheetInputRef.current?.focus();
+      sheetInputRef.current?.select();
+    });
 
   /** Sets a mode; going back to the mode before help or about keeps that mode's state, e.g. the selected lane. */
   const changeMode = (next: Mode, prepare = true) => {
     const left = isOverlayMode(modeRef.current) ? modeBeforeHelpRef.current : modeRef.current;
     if (!isOverlayMode(next) && next !== left) onModeLeave(left);
     if (isOverlayMode(next) && !isOverlayMode(modeRef.current)) modeBeforeHelpRef.current = modeRef.current;
+    // The overview and the boxes show over the tool bar.
+    if (isOverlayMode(next)) setTab(null);
     modeRef.current = next;
     setMode(next);
     onModeChange(next);
@@ -365,6 +426,18 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   // mode (see MODE_COMMANDS).
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      // Esc closes the open tab, before it is a command of the mode; in a text field, or the Pitch list, it first
+      // only leaves the field.
+      if (e.key === 'Escape' && openTabRef.current !== null && !e.isComposing && !keysTakenRef.current) {
+        const target = e.target instanceof Element ? e.target : null;
+        const inField = !!target?.closest('.toolbar-panel') && (target.matches('input, textarea') || target === pitchSelectRef.current);
+        if (!inField) {
+          e.preventDefault();
+          e.stopPropagation();
+          setTab(null);
+          return;
+        }
+      }
       // Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes the last change to the work, except in text fields, which
       // keep their own undo.
       const key = e.key.toLowerCase();
@@ -450,15 +523,40 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   };
 
   return (
-    <footer className="toolbar">
+    <footer className={openTab === null ? 'toolbar' : 'toolbar tab-open'}>
       {mode === 'help' && <HelpOverlay ref={helpRef} />}
       {mode === 'about' && <AboutOverlay />}
       {mode === 'why' && <TextOverlay ref={helpRef} text={whyText} className="why-overlay" label="Why Système D" />}
       {mode === 'what' && <TextOverlay ref={helpRef} text={whatText} className="what-overlay" label="What is in Système D" />}
-      {/* Five rows, each a row label and its controls, snapped to a grid of 60 columns: rows of five take 12 columns per control, rows of four 15, and Misc's six 10. */}
-      <div className="toolbar-grid">
-        <span className="toolbar-row-label">Misc:</span>
-        <label className="toolbar-field toolbar-cell span-misc">
+      <div className="toolbar-tabs" role="tablist" aria-orientation="vertical">
+        {TOOLBAR_TABS.map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            id={`toolbar-tab-${tab}`}
+            aria-selected={openTab === tab}
+            aria-controls={`toolbar-panel-${tab}`}
+            className={openTab === tab ? 'toolbar-tab open' : 'toolbar-tab'}
+            data-help={TAB_HELP[tab]}
+            onClick={() => setTab(openTabRef.current === tab ? null : tab)}
+          >
+            {TAB_LABELS[tab]}
+          </button>
+        ))}
+      </div>
+      {/* The controls of the open tab, bottom-aligned with the tabs; a taller stack grows upwards over the lanes. All
+          tabs stay mounted, so their fields keep their state and the keys can go to them. */}
+      <div
+        className="toolbar-panel-slot"
+        hidden={openTab === null}
+        onBlur={(e) => {
+          // A tab opened by a key closes when its fields are left.
+          if (openedByKeyRef.current && !e.currentTarget.contains(e.relatedTarget as Node | null)) setTab(null);
+        }}
+      >
+        <div className="toolbar-panel" role="tabpanel" id="toolbar-panel-misc" aria-labelledby="toolbar-tab-misc" hidden={openTab !== 'misc'}>
+        <label className="toolbar-field">
           Mode:
           <select
             className={modePending ? 'toolbar-select mode pending' : 'toolbar-select mode'}
@@ -474,9 +572,8 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
               </option>
             ))}
           </select>
-          {modePending && <span className="mode-pending">m…</span>}
         </label>
-        <label className="toolbar-field toolbar-cell span-misc">
+        <label className="toolbar-field">
           Mark:
           <input
             ref={markInputRef}
@@ -508,7 +605,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         </label>
         <button
           type="button"
-          className="toolbar-button play toolbar-cell span-misc"
+          className="toolbar-button play"
           data-help={
             playing
               ? 'Stop playback'
@@ -518,7 +615,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         >
           {playing ? 'Stop' : 'Play'}
         </button>
-        <label className="toolbar-field toolbar-cell span-misc">
+        <label className="toolbar-field">
           Loop:
           <select
             className="toolbar-select"
@@ -530,7 +627,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             <option value="off">Off</option>
           </select>
         </label>
-        <label className="toolbar-field toolbar-cell span-misc">
+        <label className="toolbar-field">
           BPM:
           <input
             className={bpmInvalid ? 'toolbar-input bpm invalid' : 'toolbar-input bpm'}
@@ -552,7 +649,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         </label>
         <button
           type="button"
-          className="toolbar-button toolbar-cell span-misc"
+          className="toolbar-button"
           data-help={
             bordersShown
               ? 'Hide the borders; playback and pattern mode then use the whole work (r in border mode does the same)'
@@ -562,8 +659,9 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         >
           {bordersShown ? 'Hide borders' : 'Show borders'}
         </button>
-        <span className="toolbar-row-label">Rectangles:</span>
-        <label className="toolbar-field toolbar-cell span-4">
+        </div>
+        <div className="toolbar-panel" role="tabpanel" id="toolbar-panel-rectangles" aria-labelledby="toolbar-tab-rectangles" hidden={openTab !== 'rectangles'}>
+        <label className="toolbar-field">
           Pitch:
           {pitchEntry !== null ? (
             <input
@@ -646,7 +744,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
           </select>
           )}
         </label>
-        <label className="toolbar-field toolbar-cell span-4">
+        <label className="toolbar-field">
           Chord:
           <input
             ref={chordInputRef}
@@ -677,7 +775,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             }}
           />
         </label>
-        <label className="toolbar-field toolbar-cell span-4">
+        <label className="toolbar-field">
           X-SAMPA:
           <input
             ref={textInputRef}
@@ -706,7 +804,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             }}
           />
         </label>
-        <label className="toolbar-field toolbar-cell span-4">
+        <label className="toolbar-field">
           Lyric:
           <input
             ref={lyricInputRef}
@@ -733,7 +831,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             }}
           />
         </label>
-        <label className="toolbar-field toolbar-cell span-4">
+        <label className="toolbar-field">
           Placement:
           <select
             className="toolbar-select"
@@ -750,11 +848,12 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             ))}
           </select>
         </label>
-        <span className="toolbar-row-label">Lanes:</span>
-        <button type="button" className="toolbar-button toolbar-cell span-4" data-help="Add a lane below the others, in every worksheet" onClick={onNewLane}>
+        </div>
+        <div className="toolbar-panel" role="tabpanel" id="toolbar-panel-lanes" aria-labelledby="toolbar-tab-lanes" hidden={openTab !== 'lanes'}>
+        <button type="button" className="toolbar-button" data-help="Add a lane below the others, in every worksheet" onClick={onNewLane}>
           New lane
         </button>
-        <label className="toolbar-field toolbar-cell span-4">
+        <label className="toolbar-field">
           Key:
           <select
             className="toolbar-select"
@@ -788,7 +887,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             </optgroup>
           </select>
         </label>
-        <label className="toolbar-field toolbar-cell span-4">
+        <label className="toolbar-field">
           Sound:
           <select
             className="toolbar-select"
@@ -809,7 +908,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         </label>
         <button
           type="button"
-          className={segmentation ? 'toolbar-button toggle on toolbar-cell span-4' : 'toolbar-button toggle toolbar-cell span-4'}
+          className={segmentation ? 'toolbar-button toggle on' : 'toolbar-button toggle'}
           aria-pressed={segmentation}
           data-help={
             segmentation
@@ -822,7 +921,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         </button>
         <button
           type="button"
-          className={bpmLane ? 'toolbar-button toggle on toolbar-cell span-4' : 'toolbar-button toggle toolbar-cell span-4'}
+          className={bpmLane ? 'toolbar-button toggle on' : 'toolbar-button toggle'}
           aria-pressed={bpmLane}
           data-help={
             bpmLane
@@ -833,8 +932,9 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         >
           BPM lane
         </button>
-        <span className="toolbar-row-label">Sheet:</span>
-        <label className="toolbar-field toolbar-cell span-4">
+        </div>
+        <div className="toolbar-panel" role="tabpanel" id="toolbar-panel-sheet" aria-labelledby="toolbar-tab-sheet" hidden={openTab !== 'sheet'}>
+        <label className="toolbar-field">
           Name:
           <input
             ref={sheetInputRef}
@@ -849,12 +949,12 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             }}
           />
         </label>
-        <button type="button" className="toolbar-button toolbar-cell span-4" data-help="Add an empty worksheet after this one and go to it" onClick={onNewSheet}>
+        <button type="button" className="toolbar-button" data-help="Add an empty worksheet after this one and go to it" onClick={onNewSheet}>
           New sheet
         </button>
         <button
           type="button"
-          className="toolbar-button toolbar-cell span-4"
+          className="toolbar-button"
           data-help="Copy this worksheet, with its sub-rulers, rectangles, segment lines and BPM lane, and go to the copy"
           onClick={onCopySheet}
         >
@@ -862,7 +962,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         </button>
         <button
           type="button"
-          className="toolbar-button toolbar-cell span-4"
+          className="toolbar-button"
           data-help="Download the worksheet's rectangles as MIDI files: <name>.<sheet>.<date_time>.all.mid with every lane, then one file per lane"
           onClick={onMidiExport}
         >
@@ -870,14 +970,15 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         </button>
         <button
           type="button"
-          className="toolbar-button toolbar-cell span-4"
+          className="toolbar-button"
           data-help="Download the worksheet's rectangles as a LilyPond score, <name>.<sheet>.<date_time>.ly: a staff per lane, bars from the lane's segment lines, or else from the BPM lane's"
           onClick={onScoreExport}
         >
           Score export
         </button>
-        <span className="toolbar-row-label">Project:</span>
-        <label className="toolbar-field toolbar-cell span-4">
+        </div>
+        <div className="toolbar-panel" role="tabpanel" id="toolbar-panel-project" aria-labelledby="toolbar-tab-project" hidden={openTab !== 'project'}>
+        <label className="toolbar-field">
           Name:
           <input
             className={nameInvalid ? 'toolbar-input project-name invalid' : 'toolbar-input project-name'}
@@ -893,7 +994,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         </label>
         <button
           type="button"
-          className="toolbar-button toolbar-cell span-4"
+          className="toolbar-button"
           disabled={nameInvalid}
           data-help="Download the project as <name>.<date_time>.json"
           onClick={onSave}
@@ -902,7 +1003,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         </button>
         <button
           type="button"
-          className="toolbar-button toolbar-cell span-4"
+          className="toolbar-button"
           data-help="Open a project file, replacing the current work"
           onClick={() => fileInputRef.current?.click()}
         >
@@ -910,7 +1011,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         </button>
         <button
           type="button"
-          className="toolbar-button toolbar-cell span-4"
+          className="toolbar-button"
           data-help="Download a security copy as dump.<name>.<date_time>.json, then start over with one worksheet with only the main ruler and the default settings"
           onClick={() => {
             onNew();
@@ -922,7 +1023,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         </button>
         <button
           type="button"
-          className="toolbar-button toolbar-cell span-4"
+          className="toolbar-button"
           data-help="Show the overview of the keyboard shortcuts, like m h; Esc closes it"
           onClick={(e) => {
             e.currentTarget.blur();
@@ -944,13 +1045,20 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             if (file) onOpen(file);
           }}
         />
+        </div>
       </div>
       {/* The help window: information about the rectangle under the mouse pointer; else a warning, shown inverted; else
           the explanation of the element under the mouse pointer; else how to find help. */}
       <aside
         className={rectangleInfo === undefined && warning !== undefined ? 'toolbar-help warning' : 'toolbar-help'}
         aria-live="polite"
+        onMouseDown={() => {
+          if (openTabRef.current !== null) setTab(null);
+        }}
       >
+        <span className={modePending ? 'mode-badge pending' : 'mode-badge'} data-help="The current mode; type m and then a mode key to change it">
+          {MODE_LABELS[mode]} mode{modePending && ' · m…'}{playing && ' · playing'}
+        </span>
         {rectangleInfo !== undefined ? (
           <p className="hint rectangle-info">{rectangleInfo}</p>
         ) : warning !== undefined ? (
@@ -959,10 +1067,11 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
           <p className="hint">{hoverHelp}</p>
         ) : (
           <>
-            <p className="hint">Press the &quot;Help&quot; button or type &quot;m&quot; and then &quot;h&quot; to explain the keyboard commands.</p>
+            <p className="hint">Press the &quot;Help&quot; button in the Project tab or type &quot;m&quot; and then &quot;h&quot; to explain the keyboard commands.</p>
             <p className="hint">Move the mouse pointer over any UI element to display an explanation here.</p>
             <p className="hint">With the mouse:</p>
             <ul className="hint">
+              <li>Click a tab on the left of the tool bar to show its controls; click it again, click this window or press Esc to close it. Clicks in the work leave it open.</li>
               <li>Drag, or roll the wheel, to move along the rulers.</li>
               <li>Click a ruler to select it.</li>
               <li>Press in a lane and drag to draw a rectangle over the intervals of the selected ruler.</li>

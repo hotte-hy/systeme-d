@@ -35,7 +35,7 @@ const everywhere = () =>
     ...HELP_ORDER.map((mode) => ({ keys: MODE_KEYS[mode], description: '', brief: `${MODE_LABELS[mode]}: ${MODE_BRIEFS[mode]}` })),
     { keys: 'z', description: '', brief: 'undo (Ctrl+Z outside text fields)' },
     { keys: 'y', description: '', brief: 'redo (Ctrl+Y outside text fields)' },
-    ...EVERYWHERE_KEYS,
+    ...EVERYWHERE_KEYS.filter((row) => !row.notOnSheet),
   ]);
 
 /** The overlay modes have the same keys, so they share one box. */
