@@ -57,7 +57,7 @@ There is one clipboard: c in depeche mode copies the highlighted rectangle into 
 
 ## Borders and the playhead
 
-Two green borders can mark an interval of the worksheet. They appear when you enter border mode, or click Show borders in the tool bar, on marks of the selected ruler in view; r in border mode, or Hide borders, hides them. Move them with the keys of border mode or, in any mode, by dragging the circle on a border, between the rulers and the lanes; either way a border goes onto marks of the selected ruler and never onto or past the other one. Alt+drag along the rulers sets both borders at once, from where the drag starts to where it ends. Playback, looping and pattern mode work between the borders while they are visible: transport mode and the Play button play up to the right border, and Loop starts again at the left one; with an empty Mark field, Play starts at the left border. If the borders change during such playback and the cursor is left outside them, it goes to the left border and plays on. They are saved with the worksheet.
+Two green borders can mark an interval of the worksheet. They appear when you enter border mode, or click the Show borders tab of the tool bar, on marks of the selected ruler in view; r in border mode, or Hide borders, hides them. Move them with the keys of border mode or, in any mode, by dragging the circle on a border, between the rulers and the lanes; either way a border goes onto marks of the selected ruler and never onto or past the other one. Alt+drag along the rulers sets both borders at once, from where the drag starts to where it ends. Playback, looping and pattern mode work between the borders while they are visible: transport mode and the Play tab play up to the right border, and Loop starts again at the left one; with an empty Go to mark field, Play starts at the left border. If the borders change during such playback and the cursor is left outside them, it goes to the left border and plays on. They are saved with the worksheet.
 
 Without borders, playback runs from mark 1 of the main ruler to the end of the last rectangle. The playhead shows where playback is. When you stop playback in transport mode, the playhead stays as a dashed line, and playing goes on from there; r puts it back at the start, and leaving transport mode lets it go. With Loop on, playback starts again at the start when it reaches the end.
 
@@ -83,7 +83,7 @@ The two overlap widely. Neither covers everything on its own yet, but together t
 
 ## Modes
 
-Modes decide what the keys do. You switch modes by typing "m" and then the mode's key, for example "m h" for the overview of all keys. The current mode is always shown in the top right corner of the help window; the Mode field is in the Misc tab of the tool bar.
+Modes decide what the keys do. You switch modes by typing "m" and then the mode's key, for example "m h" for the overview of all keys. The current mode is always shown on the mode tab of the tool bar, below Play, for example "Depeche Mode"; click it to choose another mode.
 
 - **m d, depeche**: the everyday mode: highlight, copy and paste rectangles, delete them with d, and recreate their ruler with r.
 - **m c, content**: set the pitch, chord, X-SAMPA, lyric and drum of rectangles by typing.

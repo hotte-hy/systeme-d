@@ -13,7 +13,7 @@
   --lane-fill: #f6f8fa;
   /* Behind sub-rulers whose m against the main ruler is a power of two (halves, quarters, …). */
   --binary-ruler-fill: #f1f3f6;
-  /* A toggle button that is switched on, e.g. Segmentation. */
+  /* A toggle button that is switched on, e.g. Show Segmentation. */
   --toggle-on-fill: #e3e7ec;
   --block-fill: rgba(46, 111, 209, 0.22);
   --block-stroke: #2e6fd1;
@@ -244,6 +244,7 @@ input.ratio-label:focus {
 }
 
 .toolbar-tab {
+  flex: none;
   height: 26px;
   padding: 0 12px;
   border: 1px solid var(--line);
@@ -262,6 +263,85 @@ input.ratio-label:focus {
 .toolbar-tab:focus-visible {
   outline: 2px solid var(--ruler-color-0);
   outline-offset: 1px;
+}
+
+/*
+ * A tab scrolled out of the stack takes no room and can't be seen, but its label still counts for the stack's width,
+ * so the help window doesn't move when the tabs scroll. The negative margin takes back the gap before it; an arrow
+ * always comes before a tab scrolled out above, and a tab in view before one scrolled out below.
+ */
+.toolbar-tab[hidden] {
+  display: block;
+  height: 0;
+  margin-top: -6px;
+  padding-block: 0;
+  border-block-width: 0;
+  visibility: hidden;
+}
+
+/*
+ * With more tabs than fit, the stack has room for them and one arrow row, an arrow and its gap being half a tab: at
+ * either end of the list it shows all it has room for and one arrow, in between both arrows and one tab less, with
+ * half a tab's room left above the lower arrow.
+ */
+.toolbar-tabs.scrolling {
+  height: calc(var(--tabs-in-view) * 26px + var(--tabs-in-view) * 6px - 6px + 16px);
+}
+
+.toolbar-tab-arrow {
+  position: relative;
+  flex: none;
+  height: 10px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.toolbar-tab-arrow.down {
+  margin-top: auto;
+}
+
+.toolbar-tab-arrow:hover {
+  background: var(--hover);
+}
+
+.toolbar-tab-arrow:focus-visible {
+  outline: 2px solid var(--ruler-color-0);
+  outline-offset: 1px;
+}
+
+/* The triangle, drawn with borders. */
+.toolbar-tab-arrow::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-right: 5px solid transparent;
+  border-left: 5px solid transparent;
+}
+
+.toolbar-tab-arrow.up::after {
+  border-bottom: 5px solid var(--ink);
+}
+
+.toolbar-tab-arrow.down::after {
+  border-top: 5px solid var(--ink);
+}
+
+/* Two labels in one place: the one not shown keeps its room, so that the label can change without the width. */
+.toolbar-tab-labels {
+  display: inline-grid;
+}
+
+.toolbar-tab-labels > span {
+  grid-area: 1 / 1;
+}
+
+.toolbar-tab-labels > span + span {
+  visibility: hidden;
 }
 
 /* The open tab, marked like the selected lane. */
@@ -461,7 +541,7 @@ ul.hint {
   width: 72px;
 }
 
-/* A field the keys went to: the Mark field after g, the Pitch, Chord, X-SAMPA and Lyric fields after p, v, t and n in content mode. */
+/* A field the keys went to: the Go to mark field after g, the Pitch, Chord, X-SAMPA and Lyric fields after p, v, t and n in content mode. */
 .toolbar-input.active,
 .toolbar-select.active {
   border-color: var(--selected);
@@ -475,30 +555,18 @@ ul.hint {
 }
 
 /* An "m" was typed; the next key names the mode. */
-.toolbar-select.mode.pending {
+.toolbar-tab.pending {
   outline: 2px dashed var(--selected);
   outline-offset: 1px;
 }
 
-/* The current mode, in the top right corner of the help window; it stays there while the text scrolls. */
-.mode-badge {
-  position: sticky;
-  top: 0;
-  float: right;
-  margin: 0 0 4px 12px;
-  padding: 1px 8px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--bg);
-  color: var(--ink);
-  font-size: 12px;
-  white-space: nowrap;
+/* The mode tab's buttons, two a line. */
+.toolbar-panel.modes {
+  grid-template-columns: 1fr 1fr;
 }
 
-/* An "m" was typed; the next key names the mode. */
-.mode-badge.pending {
-  outline: 2px dashed var(--selected);
-  outline-offset: 1px;
+.mode-buttons {
+  display: contents;
 }
 
 /* The overview of keyboard shortcuts in help mode: half the window's area, centred. */
@@ -602,10 +670,6 @@ ul.hint {
   outline-color: var(--error);
 }
 
-/* Same width for "Play" and "Stop", so the controls after it don't jump. */
-.toolbar-button.play {
-  min-width: 64px;
-}
 
 /* The list of worksheets shown by g in sheet mode, centred over the work. */
 .sheet-picker {

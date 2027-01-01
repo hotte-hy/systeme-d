@@ -1,6 +1,6 @@
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { DRUMS, drumFor, type Drum } from './drums';
-import { DEFAULT_MODE, isMode, isOverlayMode, MODE_COMMANDS, type Command, MODE_KEYS, MODE_LABELS, MODES, readModeKey, type Mode } from './modes';
+import { DEFAULT_MODE, isOverlayMode, MODE_COMMANDS, type Command, MODE_KEYS, MODE_LABELS, MODE_SUMMARIES, MODES, readModeKey, type Mode } from './modes';
 import { isKey, MAJOR_KEYS, MINOR_KEYS, type Key } from './keys';
 import { MAX_PITCH, MIN_PITCH, parsePitch, pitchName } from './pitch';
 import { MAX_BPM, MIN_BPM, parseBpm } from './playback';
@@ -16,6 +16,7 @@ import { TextOverlay } from './TextOverlay';
 import whatText from './assets/what.md?raw';
 import whyText from './assets/y.md?raw';
 import { useHoverHelp } from './hoverHelp';
+import { arrows, initialRange, revealTab, scrollTabs, type TabRange } from './tabScroll';
 
 /** How far j and k scroll the help, why and what overlays. */
 const HELP_SCROLL_STEP_PX = 60;
@@ -24,11 +25,29 @@ const HELP_SCROLL_STEP_PX = 60;
  * The tabs of the tool bar, stacked on its left. At most one is open: its controls then show in a stack right of the
  * tabs, and the help window takes the rest of the width.
  */
-const TOOLBAR_TABS = ['misc', 'rectangles', 'lanes', 'sheet', 'project'] as const;
+const TOOLBAR_TABS = ['mode', 'transport', 'rectangles', 'lanes', 'sheet', 'project'] as const;
 type ToolbarTab = (typeof TOOLBAR_TABS)[number];
+/**
+ * Three tabs are buttons without controls of their own, and scroll with the others: Show borders (or Hide borders)
+ * and Play (or Stop) on top of the tabs with controls, and Help, which opens the overview of the keys, below them.
+ */
+const STACK_SIZE = TOOLBAR_TABS.length + 3;
+const PLAY_INDEX = 1;
+/** Where a tab with controls is in the stack, below the Show borders and Play tabs; the mode tab comes first. */
+const stackIndex = (tab: ToolbarTab) => TOOLBAR_TABS.indexOf(tab) + 2;
+const HELP_INDEX = STACK_SIZE - 1;
 
+/** How many tabs the stack has room for; with more, it scrolls, and grows by an arrow row (see tabScroll.ts). */
+const TABS_IN_VIEW = 5;
+/** How far the wheel rolls over the tabs for one step; one event never steps more than once. */
+const TAB_WHEEL_STEP_PX = 50;
+/** After this long without wheel events over the tabs, the rolled distance starts from nothing again. */
+const TAB_WHEEL_PAUSE_MS = 200;
+
+/** The mode tab's label is the mode's name; see the stack. */
 const TAB_LABELS: Record<ToolbarTab, string> = {
-  misc: 'Misc',
+  mode: 'Mode',
+  transport: 'Transport',
   rectangles: 'Rectangles',
   lanes: 'Lanes',
   sheet: 'Sheet',
@@ -36,23 +55,24 @@ const TAB_LABELS: Record<ToolbarTab, string> = {
 };
 
 const TAB_HELP: Record<ToolbarTab, string> = {
-  misc: 'Mode, Mark, Play, Loop, BPM and the borders. Click again, or press Esc, to close',
+  mode: `The current mode, which decides what the keys do; click to choose another one, or type m and then ${MODES.map((m) => `${MODE_KEYS[m]} for ${MODE_LABELS[m]}`).join(', ')}`,
+  transport: 'Go to mark, Loop and BPM. Click again, or press Esc, to close',
   rectangles: 'Pitch, chord, X-SAMPA and lyric of the highlighted rectangle, and the placement for pasting. Click again, or press Esc, to close',
   lanes: 'New lanes, key and sound of the selected lane, segmentation and the BPM lane. Click again, or press Esc, to close',
   sheet: 'Name, new sheet, copy, MIDI and score export of the worksheet. Click again, or press Esc, to close',
-  project: 'Name, save, open, new and help. Click again, or press Esc, to close',
+  project: 'Name, save, open and new. Click again, or press Esc, to close',
 };
 
 interface ToolbarProps {
   onGoToMark: (mark: number) => void;
   playing: boolean;
   /**
-   * Starts playback at the mark in the Mark field; without one (an empty field), at the left border while the
+   * Starts playback at the mark in the Go to mark field; without one (an empty field), at the left border while the
    * borders are shown, else at the first mark.
    */
   onPlay: (fromMark?: number) => void;
   onStop: () => void;
-  /** Whether the borders are shown; the Show borders button shows or hides them. */
+  /** Whether the borders are shown; the Show borders tab shows or hides them. */
   bordersShown: boolean;
   onToggleBorders: () => void;
   /** Whether playback starts again at its start when it reaches its end. */
@@ -215,7 +235,37 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   const openedByKeyRef = useRef(false);
   /** Focuses a field of a tab a key has just opened, once its controls are shown. */
   const afterOpenRef = useRef<(() => void) | null>(null);
+  /** The tabs in view, when there are more than fit; the wheel listener reads the ref. */
+  const [tabRange, setTabRangeState] = useState<TabRange>(() => initialRange(STACK_SIZE, TABS_IN_VIEW));
+  const tabRangeRef = useRef(tabRange);
+  const setTabRange = (range: TabRange) => {
+    tabRangeRef.current = range;
+    setTabRangeState(range);
+  };
+  const stepTabs = (direction: 1 | -1) => setTabRange(scrollTabs(tabRangeRef.current, STACK_SIZE, TABS_IN_VIEW, direction));
+  const tabsRef = useRef<HTMLDivElement>(null);
+  // The wheel over the tabs scrolls them a tab at a time; a trackpad's small rolls add up to a step.
+  useEffect(() => {
+    const tabs = tabsRef.current;
+    if (!tabs) return;
+    let rolled = 0;
+    let lastTime = 0;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? e.deltaY * 400 : e.deltaY;
+      if (e.timeStamp - lastTime > TAB_WHEEL_PAUSE_MS || Math.sign(delta) !== Math.sign(rolled)) rolled = 0;
+      lastTime = e.timeStamp;
+      rolled += delta;
+      if (Math.abs(rolled) < TAB_WHEEL_STEP_PX) return;
+      stepTabs(rolled > 0 ? 1 : -1);
+      rolled = 0;
+    };
+    tabs.addEventListener('wheel', onWheel, { passive: false });
+    return () => tabs.removeEventListener('wheel', onWheel);
+  }, []);
   const setTab = (tab: ToolbarTab | null, byKey = false) => {
+    // A tab opened by a key may be scrolled out of the stack.
+    if (tab !== null) setTabRange(revealTab(tabRangeRef.current, STACK_SIZE, TABS_IN_VIEW, stackIndex(tab)));
     openTabRef.current = tab;
     openedByKeyRef.current = byKey;
     setOpenTabState(tab);
@@ -316,9 +366,9 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
     setBpmText((text) => (parseBpm(text) === bpm ? text : String(bpm)));
   }, [bpm]);
 
-  /** Focuses the Mark field with its text selected for typing over. */
+  /** Focuses the Go to mark field with its text selected for typing over. */
   const focusMark = () =>
-    openTabFor('misc', () => {
+    openTabFor('transport', () => {
       markInputRef.current?.focus();
       markInputRef.current?.select();
     });
@@ -413,6 +463,8 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   const setPending = (pending: boolean) => {
     modePendingRef.current = pending;
     setModePending(pending);
+    // The mode tab shows that the next key names the mode.
+    if (pending) setTabRange(revealTab(tabRangeRef.current, STACK_SIZE, TABS_IN_VIEW, stackIndex('mode')));
   };
 
   useImperativeHandle(ref, () => ({
@@ -512,14 +564,21 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
   const lyricClasses = ['toolbar-input lyric', lyricFocused && 'active'].filter(Boolean).join(' ');
   const markClasses = ['toolbar-input', invalid && 'invalid', markFocused && 'active'].filter(Boolean).join(' ');
 
+  const tabArrows = arrows(tabRange, STACK_SIZE);
+
   const play = () => {
     if (text.trim() === '') {
       onPlay(undefined);
       return;
     }
     const mark = parseMark(text);
-    if (mark === null) setInvalid(true);
-    else onPlay(mark);
+    if (mark !== null) {
+      onPlay(mark);
+      return;
+    }
+    // Show the Go to mark field and what is wrong in it; leaving it closes the Transport tab again if it was closed.
+    setInvalid(true);
+    focusMark();
   };
 
   return (
@@ -528,22 +587,105 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
       {mode === 'about' && <AboutOverlay />}
       {mode === 'why' && <TextOverlay ref={helpRef} text={whyText} className="why-overlay" label="Why Système D" />}
       {mode === 'what' && <TextOverlay ref={helpRef} text={whatText} className="what-overlay" label="What is in Système D" />}
-      <div className="toolbar-tabs" role="tablist" aria-orientation="vertical">
+      <div
+        ref={tabsRef}
+        className={STACK_SIZE > TABS_IN_VIEW ? 'toolbar-tabs scrolling' : 'toolbar-tabs'}
+        style={{ '--tabs-in-view': TABS_IN_VIEW } as CSSProperties}
+        role="tablist"
+        aria-orientation="vertical"
+      >
+        {tabArrows.up && (
+          <button
+            type="button"
+            className="toolbar-tab-arrow up"
+            aria-label="Show the tabs above"
+            data-help="Show the tabs above; rolling the wheel over the tabs does the same"
+            onClick={() => stepTabs(-1)}
+          />
+        )}
+        <button
+          type="button"
+          hidden={tabRange.first > 0}
+          className="toolbar-tab"
+          data-help={
+            bordersShown
+              ? 'Hide the borders; playback and pattern mode then use the whole work (r in border mode does the same)'
+              : 'Show two borders on marks of the selected ruler, without changing the mode; drag their circles to move them. Playback, Loop and pattern mode work between them'
+          }
+          onClick={onToggleBorders}
+        >
+          {/* Both labels take room, so the stack keeps its width when the label changes. */}
+          <span className="toolbar-tab-labels">
+            <span>{bordersShown ? 'Hide borders' : 'Show borders'}</span>
+            <span aria-hidden="true">{bordersShown ? 'Show borders' : 'Hide borders'}</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          hidden={tabRange.first > PLAY_INDEX}
+          className="toolbar-tab"
+          data-help={
+            playing
+              ? 'Stop playback'
+              : 'Play from the mark in the Go to mark field of the Transport tab, or from mark 1 if it is empty. While the borders are shown, it plays up to the right border, from the left one if the field is empty, and with Loop on again from the left border'
+          }
+          onClick={playing ? onStop : play}
+        >
+          <span className="toolbar-tab-labels">
+            <span>{playing ? 'Stop' : 'Play'}</span>
+            <span aria-hidden="true">{playing ? 'Play' : 'Stop'}</span>
+          </span>
+        </button>
         {TOOLBAR_TABS.map((tab) => (
           <button
             key={tab}
             type="button"
             role="tab"
+            hidden={stackIndex(tab) < tabRange.first || stackIndex(tab) > tabRange.last}
             id={`toolbar-tab-${tab}`}
             aria-selected={openTab === tab}
             aria-controls={`toolbar-panel-${tab}`}
-            className={openTab === tab ? 'toolbar-tab open' : 'toolbar-tab'}
+            className={['toolbar-tab', openTab === tab && 'open', tab === 'mode' && modePending && 'pending'].filter(Boolean).join(' ')}
             data-help={TAB_HELP[tab]}
             onClick={() => setTab(openTabRef.current === tab ? null : tab)}
           >
-            {TAB_LABELS[tab]}
+            {tab === 'mode' ? (
+              // Every mode's name takes room, so the stack keeps its width when the mode changes.
+              <span className="toolbar-tab-labels">
+                <span>{MODE_LABELS[mode]} Mode</span>
+                {MODES.map((m) => (
+                  <span key={m} aria-hidden="true">
+                    {MODE_LABELS[m]} Mode
+                  </span>
+                ))}
+              </span>
+            ) : (
+              TAB_LABELS[tab]
+            )}
           </button>
         ))}
+        <button
+          type="button"
+          hidden={HELP_INDEX > tabRange.last}
+          className="toolbar-tab"
+          data-help="Show the overview of the keyboard shortcuts, like m h; Esc closes it"
+          onClick={(e) => {
+            e.currentTarget.blur();
+            setPending(false);
+            changeMode('help');
+          }}
+        >
+          Help
+        </button>
+        {tabArrows.down && (
+          <button
+            type="button"
+            className="toolbar-tab-arrow down"
+            aria-label="Show the tabs below"
+            data-help="Show the tabs below; rolling the wheel over the tabs does the same"
+            onClick={() => stepTabs(1)}
+          />
+        )}
       </div>
       {/* The controls of the open tab, bottom-aligned with the tabs; a taller stack grows upwards over the lanes. All
           tabs stay mounted, so their fields keep their state and the keys can go to them. */}
@@ -555,26 +697,30 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
           if (openedByKeyRef.current && !e.currentTarget.contains(e.relatedTarget as Node | null)) setTab(null);
         }}
       >
-        <div className="toolbar-panel" role="tabpanel" id="toolbar-panel-misc" aria-labelledby="toolbar-tab-misc" hidden={openTab !== 'misc'}>
-        <label className="toolbar-field">
-          Mode:
-          <select
-            className={modePending ? 'toolbar-select mode pending' : 'toolbar-select mode'}
-            value={mode}
-            data-help={`How key strokes are read. Type m and then ${MODES.map((m) => `${MODE_KEYS[m]} for ${MODE_LABELS[m]}`).join(', ')}`}
-            onChange={(e) => {
-              if (isMode(e.target.value)) changeMode(e.target.value);
-            }}
-          >
+        {/* A button for each mode; like radio buttons, the current mode's is on. */}
+        <div className="toolbar-panel modes" role="tabpanel" id="toolbar-panel-mode" aria-labelledby="toolbar-tab-mode" hidden={openTab !== 'mode'}>
+          <div className="mode-buttons" role="radiogroup" aria-label="Mode">
             {MODES.map((m) => (
-              <option key={m} value={m}>
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={mode === m}
+                className={mode === m ? 'toolbar-button toggle on' : 'toolbar-button toggle'}
+                data-help={`${MODE_LABELS[m]} mode, also m ${MODE_KEYS[m]}: ${MODE_SUMMARIES[m]}`}
+                onClick={() => {
+                  setPending(false);
+                  if (m !== modeRef.current) changeMode(m);
+                }}
+              >
                 {MODE_LABELS[m]}
-              </option>
+              </button>
             ))}
-          </select>
-        </label>
+          </div>
+        </div>
+        <div className="toolbar-panel" role="tabpanel" id="toolbar-panel-transport" aria-labelledby="toolbar-tab-transport" hidden={openTab !== 'transport'}>
         <label className="toolbar-field">
-          Mark:
+          Go to mark:
           <input
             ref={markInputRef}
             className={markClasses}
@@ -603,18 +749,6 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             }}
           />
         </label>
-        <button
-          type="button"
-          className="toolbar-button play"
-          data-help={
-            playing
-              ? 'Stop playback'
-              : 'Play from the mark in the Mark field, or from mark 1 if it is empty. While the borders are shown, it plays up to the right border, from the left one if the field is empty, and with Loop on again from the left border'
-          }
-          onClick={playing ? onStop : play}
-        >
-          {playing ? 'Stop' : 'Play'}
-        </button>
         <label className="toolbar-field">
           Loop:
           <select
@@ -647,18 +781,6 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             onBlur={() => setBpmText(String(bpm))}
           />
         </label>
-        <button
-          type="button"
-          className="toolbar-button"
-          data-help={
-            bordersShown
-              ? 'Hide the borders; playback and pattern mode then use the whole work (r in border mode does the same)'
-              : 'Show two borders on marks of the selected ruler, without changing the mode; drag their circles to move them. Playback, Loop and pattern mode work between them'
-          }
-          onClick={onToggleBorders}
-        >
-          {bordersShown ? 'Hide borders' : 'Show borders'}
-        </button>
         </div>
         <div className="toolbar-panel" role="tabpanel" id="toolbar-panel-rectangles" aria-labelledby="toolbar-tab-rectangles" hidden={openTab !== 'rectangles'}>
         <label className="toolbar-field">
@@ -917,7 +1039,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
           }
           onClick={() => onSegmentationChange(!segmentation)}
         >
-          Segmentation
+          Show Segmentation
         </button>
         <button
           type="button"
@@ -930,7 +1052,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
           }
           onClick={() => onBpmLaneChange(!bpmLane)}
         >
-          BPM lane
+          Show BPM lane
         </button>
         </div>
         <div className="toolbar-panel" role="tabpanel" id="toolbar-panel-sheet" aria-labelledby="toolbar-tab-sheet" hidden={openTab !== 'sheet'}>
@@ -1021,18 +1143,6 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
         >
           New
         </button>
-        <button
-          type="button"
-          className="toolbar-button"
-          data-help="Show the overview of the keyboard shortcuts, like m h; Esc closes it"
-          onClick={(e) => {
-            e.currentTarget.blur();
-            setPending(false);
-            changeMode('help');
-          }}
-        >
-          Help
-        </button>
         <input
           ref={fileInputRef}
           type="file"
@@ -1051,14 +1161,11 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
           the explanation of the element under the mouse pointer; else how to find help. */}
       <aside
         className={rectangleInfo === undefined && warning !== undefined ? 'toolbar-help warning' : 'toolbar-help'}
-        aria-live="polite"
         onMouseDown={() => {
           if (openTabRef.current !== null) setTab(null);
         }}
       >
-        <span className={modePending ? 'mode-badge pending' : 'mode-badge'} data-help="The current mode; type m and then a mode key to change it">
-          {MODE_LABELS[mode]} mode{modePending && ' · m…'}{playing && ' · playing'}
-        </span>
+        <div aria-live="polite">
         {rectangleInfo !== undefined ? (
           <p className="hint rectangle-info">{rectangleInfo}</p>
         ) : warning !== undefined ? (
@@ -1067,19 +1174,20 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
           <p className="hint">{hoverHelp}</p>
         ) : (
           <>
-            <p className="hint">Press the &quot;Help&quot; button in the Project tab or type &quot;m&quot; and then &quot;h&quot; to explain the keyboard commands.</p>
+            <p className="hint">Click the &quot;Help&quot; tab at the bottom of the tabs (roll the wheel over them or click the arrow below them to get there), or type &quot;m&quot; and then &quot;h&quot;, to explain the keyboard commands.</p>
             <p className="hint">Move the mouse pointer over any UI element to display an explanation here.</p>
             <p className="hint">With the mouse:</p>
             <ul className="hint">
               <li>Click a tab on the left of the tool bar to show its controls; click it again, click this window or press Esc to close it. Clicks in the work leave it open.</li>
+              <li>Roll the wheel over the tabs, or click the arrows above and below them, to show more tabs, one at a time.</li>
               <li>Drag, or roll the wheel, to move along the rulers.</li>
               <li>Click a ruler to select it.</li>
               <li>Press in a lane and drag to draw a rectangle over the intervals of the selected ruler.</li>
               <li>Click a rectangle to highlight it; hold the button down on it to hear it.</li>
               <li>Roll the wheel over a rectangle to change its pitch.</li>
               <li>Click a lane name to select the lane; roll the wheel over its volume to change it.</li>
-              <li>With &quot;Segmentation&quot; on, click above a lane to set a segment line on a mark of the selected ruler, if it has a lighter background, or to remove a line. Every lane also shows the BPM lane's lines greyed out: they are bar lines in the score too, and a lane without lines of its own takes its bars from them.</li>
-              <li>With &quot;BPM lane&quot; on, click its upper part to set or remove a segment line, and a segment to type its own speed.</li>
+              <li>With &quot;Show Segmentation&quot; on, click above a lane to set a segment line on a mark of the selected ruler, if it has a lighter background, or to remove a line. Every lane also shows the BPM lane's lines greyed out: they are bar lines in the score too, and a lane without lines of its own takes its bars from them.</li>
+              <li>With &quot;Show BPM lane&quot; on, click its upper part to set or remove a segment line, and a segment to type its own speed.</li>
             </ul>
             <p className="hint">With mouse and keyboard:</p>
             <ul className="hint">
@@ -1090,7 +1198,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
               <li>Ctrl + click on a rectangle chooses it for a pattern, or unchooses it, and switches to pattern mode.</li>
               <li>Shift + wheel over a rectangle moves its right edge along the marks of the selected ruler, up to the next rectangle; elsewhere it moves along the rulers, as a sideways trackpad swipe does everywhere.</li>
               <li>Drag the circle on a border, between the rulers and the lanes, to move the border along the marks of the selected ruler.</li>
-              <li>Show borders and Hide borders show and hide the borders, in any mode.</li>
+              <li>The Show borders tab, on top of the tabs, shows the borders in any mode; it then reads Hide borders and hides them.</li>
               <li>Alt + drag along the rulers sets both borders on marks of the selected ruler.</li>
               <li>Ctrl + Z undoes the last change to the project, Ctrl + Y redoes it (z and y without Ctrl do the same).</li>
               <li>Ctrl + C copies the chosen rectangles in pattern mode, otherwise the highlighted rectangle (not in next mode).</li>
@@ -1098,6 +1206,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             </ul>
           </>
         )}
+        </div>
       </aside>
     </footer>
   );

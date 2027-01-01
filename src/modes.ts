@@ -61,9 +61,9 @@ export const MODE_KEYS: Record<Mode, string> = {
 
 /** What each mode is for, in a few words. */
 export const MODE_SUMMARIES: Record<Mode, string> = {
-  depeche: 'the everyday mode; keys work on the highlighted rectangle and the Mark field, copy a rectangle, and paste what was copied here or in pattern mode',
+  depeche: 'the everyday mode; keys work on the highlighted rectangle and the Go to mark field, copy a rectangle, and paste what was copied here or in pattern mode',
   content: 'move between rectangles and set their pitch, chord, X-SAMPA, lyric and drum by typing',
-  help: 'show this overview of the keyboard shortcuts (the Help button shows it too)',
+  help: 'show this overview of the keyboard shortcuts (the Help tab of the tool bar shows it too)',
   about: 'show what Système D is and who brings it to you',
   why: 'explain why you would use Système D',
   what: 'explain the most important elements of Système D and their properties',
@@ -215,7 +215,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
     { key: 'l', command: { action: 'highlight', direction: 'right' }, brief: 'highlight right', description: 'highlight the rectangle to the right on the same lane' },
     { key: 'j', command: { action: 'highlight', direction: 'down' }, brief: 'highlight down', description: 'highlight the nearest rectangle on the next lane below that has rectangles' },
     { key: 'k', command: { action: 'highlight', direction: 'up' }, brief: 'highlight up', description: 'highlight the nearest rectangle on the next lane above that has rectangles' },
-    { key: 'g', command: { action: 'mark' }, brief: 'go to the Mark field', description: 'go to the Mark field, opening the Misc tab of the tool bar; type a mark of the main ruler and press Enter to scroll there' },
+    { key: 'g', command: { action: 'mark' }, brief: 'go to the Go to mark field', description: 'go to the Go to mark field, opening the Transport tab of the tool bar; type a mark of the main ruler and press Enter to scroll there' },
     {
       key: 'c',
       command: { action: 'copy' }, brief: 'copy the rectangle',
@@ -396,7 +396,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
     { key: 'g', command: { action: 'border', side: 'left', offset: 1 }, brief: 'left border on', description: 'move the left border to the next mark of the selected ruler' },
     { key: 'h', command: { action: 'border', side: 'right', offset: -1 }, brief: 'right border back', description: 'move the right border to the previous mark of the selected ruler' },
     { key: 'l', command: { action: 'border', side: 'right', offset: 1 }, brief: 'right border on', description: 'move the right border to the next mark of the selected ruler' },
-    { key: 'r', command: { action: 'hide' }, brief: 'hide the borders', description: 'hide the borders, as the Hide borders button of the tool bar does' },
+    { key: 'r', command: { action: 'hide' }, brief: 'hide the borders', description: 'hide the borders, as the Hide borders tab of the tool bar does' },
   ],
   focus: [
     { key: 'h', command: { action: 'pan', offset: -1 }, brief: 'view one interval left', description: 'move the view one interval of the selected ruler to the left, but not past the start of the lanes' },
@@ -509,7 +509,7 @@ const OTHER_KEYS: Partial<Record<Mode, KeyHelp[]>> = {
     {
       keys: 'm b', brief: 'show the borders',
       description:
-        'if the borders are hidden, puts the left one on the leftmost mark in view and the right one on the mark nearest the middle of the selected ruler. A border stays where it is when another ruler is selected, or a ruler is changed or removed; from between two marks of the selected ruler, its first step goes to the neighbouring mark. With the mouse, drag the circle on a border, between the rulers and the lanes. The Show borders button of the tool bar shows them too, without changing the mode, and Alt+drag along the rulers sets both. Playback between the borders follows them: a cursor left outside goes to the left border',
+        'if the borders are hidden, puts the left one on the leftmost mark in view and the right one on the mark nearest the middle of the selected ruler. A border stays where it is when another ruler is selected, or a ruler is changed or removed; from between two marks of the selected ruler, its first step goes to the neighbouring mark. With the mouse, drag the circle on a border, between the rulers and the lanes. The Show borders tab of the tool bar shows them too, without changing the mode, and Alt+drag along the rulers sets both. Playback between the borders follows them: a cursor left outside goes to the left border',
     },
   ],
   next: [
@@ -546,8 +546,8 @@ const OTHER_KEYS: Partial<Record<Mode, KeyHelp[]>> = {
     },
     ...RECTANGLE_KEYS,
     { keys: 'Enter', brief: 'paste', description: 'while the paste cursor is shown: paste, as p does' },
-    { keys: 'Enter', brief: 'scroll to the mark', description: 'in the Mark field: scroll to the mark and leave the field' },
-    { keys: 'Esc', brief: 'leave the Mark field', description: 'in the Mark field: leave the field' },
+    { keys: 'Enter', brief: 'scroll to the mark', description: 'in the Go to mark field: scroll to the mark and leave the field' },
+    { keys: 'Esc', brief: 'leave the Go to mark field', description: 'in the Go to mark field: leave the field' },
   ],
 };
 
