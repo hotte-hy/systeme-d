@@ -9,7 +9,7 @@ import { isPlacement, nextPlacement, PLACEMENT_LABELS, PLACEMENTS, type Placemen
 import { cleanProjectName } from './project';
 import { isVoiceText } from './xsampa';
 import { formatChord, parseChord, type Chord } from './chord';
-import { isSound, isWaveform, SOUND_LABELS, SOUNDS, type Sound } from './sound';
+import { hasChords, isSound, SOUND_LABELS, SOUNDS, type Sound } from './sound';
 import { FIRST_MARK } from './ruler/viewport';
 import { HelpOverlay } from './HelpOverlay';
 import { AboutOverlay } from './AboutOverlay';
@@ -124,7 +124,7 @@ interface ToolbarProps {
   /** Lyric of the highlighted block, in the normal spelling of its language; it can only be edited in voice lanes. */
   lyric: string | undefined;
   onLyricChange: (lyric: string) => void;
-  /** Chord of the highlighted block; it can only be edited in lanes with a waveform sound. */
+  /** Chord of the highlighted block; it can only be edited in lanes with a waveform or marimba sound. */
   chord: Chord | undefined;
   onChordChange: (chord: Chord) => void;
   projectName: string;
@@ -389,7 +389,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
     if (pitch === undefined || kit) setPitchEntry(null);
     if (pitch === undefined || !kit) setDrumEntry(null);
   }, [pitch, kit]);
-  const chordEditable = chord !== undefined && pitchSound !== undefined && isWaveform(pitchSound);
+  const chordEditable = chord !== undefined && pitchSound !== undefined && hasChords(pitchSound);
   const chordText = chord === undefined ? '' : formatChord(chord);
   const [chordDraft, setChordDraft] = useState(chordText);
   const chordInvalid = chordEditable && parseChord(chordDraft) === null;
@@ -449,7 +449,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
     openTabFor('rectangles', () => pitchSelectRef.current?.focus());
   };
 
-  /** Content mode's v: the Chord field takes the keys, if the highlighted rectangle is in a lane with a waveform. */
+  /** Content mode's v: the Chord field takes the keys, if the highlighted rectangle is in a lane with a waveform or the marimba. */
   const startChord = () => {
     if (!fieldsRef.current.chordEditable) return;
     openTabFor('rectangles', () => {
@@ -939,7 +939,7 @@ export const Toolbar = forwardRef<ToolbarHandle, ToolbarProps>(function Toolbar(
             data-help={
               chordEditable
                 ? 'Notes played with the pitch of the highlighted rectangle, in semitones above it, separated by spaces: 4 7 is a major chord, 3 7 a minor one'
-                : 'Highlight a rectangle in a lane with a waveform sound (sine, triangle, square, sawtooth) to give it a chord'
+                : 'Highlight a rectangle in a lane with a waveform sound (sine, triangle, square, sawtooth) or the marimba to give it a chord'
             }
             onChange={(e) => {
               setChordDraft(e.target.value);

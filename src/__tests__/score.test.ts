@@ -174,6 +174,12 @@ describe('exportScore', () => {
     expect(music(score)).toEqual(['wbh4 wbl2. |']);
   });
 
+  it('writes the marimba on a normal staff in the lane\'s key, with chords', () => {
+    const score = exportScore('m', [lane(1, { sound: 'marimba', name: 'Mallets' })], [block(1, 0, 1, 60, { chord: [4, 7] })], 120)!;
+    expect(score).toContain('\\new Staff \\with { instrumentName = "Mallets" } {');
+    expect(music(score)).toEqual(["<c' e' g'>1 |"]);
+  });
+
   it('has a subtitle if one is given', () => {
     const score = exportScore('Verse', [lane(1)], [block(1, 0, 1)], 120, 'Song')!;
     expect(score).toContain('title = "Verse"\n  subtitle = "Song"\n');

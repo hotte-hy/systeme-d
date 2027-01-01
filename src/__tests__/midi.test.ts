@@ -142,6 +142,13 @@ describe('MIDI export', () => {
     expect(track.some((e) => (e.status & 0xf0) === 0xc0)).toBe(false);
   });
 
+  it('plays the marimba with its General MIDI program and its chord on a melodic channel', () => {
+    const [file] = exportMidi('x', [lane(1, 'Mallets', 'marimba')], [block(1, 1, 1, 2, 60, { chord: [4, 7] })], 120);
+    const track = readMidi(file.bytes).tracks[1];
+    expect(track.find((e) => (e.status & 0xf0) === 0xc0)!.data).toEqual([12]);
+    expect(notes(track, 0x90).map((n) => [n.channel, n.pitch])).toEqual([[0, 60], [0, 64], [0, 67]]);
+  });
+
   it('gives voices only their melody, with the lyric, not the X-SAMPA, as lyrics', () => {
     const singer = readMidi(files[0].bytes).tracks[3];
     expect(notes(singer, 0x90)).toEqual([{ tick: 3840, channel: 1, pitch: 64 }]);

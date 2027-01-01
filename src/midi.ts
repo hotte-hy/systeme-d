@@ -24,6 +24,7 @@ const PROGRAMS: Record<Exclude<Sound, KitSound>, number> = {
   triangle: 73, // Flute
   square: 80, // Lead 1 (square)
   sawtooth: 81, // Lead 2 (sawtooth)
+  marimba: 12, // Marimba
   voice: 53, // Voice Oohs
 };
 

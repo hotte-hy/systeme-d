@@ -1,5 +1,6 @@
 import { chordPitches, type Chord } from './chord';
 import { createNoise, isKit, strikeKit, type KitSound } from './drums';
+import { marimbaGain, strikeMarimba } from './marimba';
 import { singNote, type SungNote } from './voice';
 import { DEFAULT_TEXT } from './xsampa';
 
@@ -12,11 +13,16 @@ export function isWaveform(sound: Sound): sound is Waveform {
   return (WAVEFORMS as readonly string[]).includes(sound);
 }
 
+/** Whether rectangles in a lane with this sound can have chords: the waveforms and the marimba. */
+export function hasChords(sound: Sound): boolean {
+  return isWaveform(sound) || sound === 'marimba';
+}
+
 /**
- * The sounds a lane can have: a waveform, the drum kit, whose pitches are drums rather than notes, the metronome,
+ * The sounds a lane can have: a waveform, the marimba, whose notes are struck and die away, the drum kit, whose pitches are drums rather than notes, the metronome,
  * whose pitches are its bright and dark click, or a singing voice, whose blocks also have a text.
  */
-export const SOUNDS = [...WAVEFORMS, 'drums', 'metronome', 'voice'] as const;
+export const SOUNDS = [...WAVEFORMS, 'marimba', 'drums', 'metronome', 'voice'] as const;
 export type Sound = (typeof SOUNDS)[number];
 
 /** Every lane starts with a sine. */
@@ -27,6 +33,7 @@ export const SOUND_LABELS: Record<Sound, string> = {
   triangle: 'Triangle',
   square: 'Square',
   sawtooth: 'Sawtooth',
+  marimba: 'Marimba',
   drums: 'Drums',
   metronome: 'Metronome',
   voice: 'Voice',
@@ -57,9 +64,13 @@ export function volumeLevel(volume: number): number {
   return volume / 50;
 }
 
-/** A held note (one oscillator per note of its chord), a drum that was struck and rings out by itself, or a sung note. */
+/**
+ * A held note (one oscillator per note of its chord), a marimba note with its chord that was struck and dies away
+ * unless damped, a drum that was struck and rings out by itself, or a sung note.
+ */
 type Voice =
   | { kind: 'tone'; oscillators: OscillatorNode[]; gain: GainNode; level: number }
+  | { kind: 'mallet'; gain: GainNode; pitches: number[]; level: number }
   | { kind: 'drum'; sound: KitSound; pitch: number }
   | { kind: 'sung'; note: SungNote };
 
@@ -70,7 +81,7 @@ export interface Note {
   volume: number;
   /** The X-SAMPA text a voice sings. */
   text?: string;
-  /** Further notes in semitones above the pitch, played by the waveforms only. */
+  /** Further notes in semitones above the pitch, played by the waveforms and the marimba only (see hasChords). */
   chord?: Chord;
   /** How long a voice takes to sing its text. */
   seconds?: number;
@@ -99,7 +110,8 @@ export class Synth {
    * Starts the note of this voice, or retunes it if it is already sounding. With a kit (drums or the metronome),
    * the voice strikes its piece when it starts and again when it changes to another piece; a struck piece keeps
    * the volume it was struck with. A singing voice sings its text over the given time when it starts, and then follows changes
-   * of pitch and volume, but not of the text. A waveform plays the chord with the pitch.
+   * of pitch and volume, but not of the text. A waveform plays the chord with the pitch. The marimba strikes the pitch
+   * with its chord, and strikes again when they change; a change of volume alone glides.
    */
   play(key: VoiceKey, { pitch, sound, volume, text = DEFAULT_TEXT, chord = [], seconds = DEFAULT_SUNG_S }: Note): void {
     const level = volumeLevel(volume);
@@ -125,6 +137,23 @@ export class Synth {
       return;
     }
     const pitches = chordPitches(pitch, chord);
+    if (sound === 'marimba') {
+      if (voice?.kind === 'mallet' && samePitches(voice.pitches, pitches)) {
+        if (voice.level !== level && this.context) {
+          voice.level = level;
+          voice.gain.gain.cancelScheduledValues(this.context.currentTime);
+          voice.gain.gain.setTargetAtTime(marimbaGain(level), this.context.currentTime, LEVEL_GLIDE_S);
+        }
+        return;
+      }
+      if (voice) this.stop(key);
+      const context = this.resume();
+      if (!context || !this.output) return;
+      this.noise ??= createNoise(context);
+      const gain = strikeMarimba(context, this.output, this.noise, pitches, level);
+      this.voices.set(key, { kind: 'mallet', gain, pitches, level });
+      return;
+    }
     if (voice?.kind === 'tone' && voice.oscillators.length === pitches.length) {
       this.retune(voice, pitches, sound, level);
       return;
@@ -147,13 +176,17 @@ export class Synth {
     this.voices.set(key, { kind: 'tone', oscillators, gain, level });
   }
 
-  /** Fades out the note of this voice, if it is sounding. A struck drum is left to ring out. */
+  /** Fades out the note of this voice, if it is sounding; a marimba note is damped. A struck drum is left to ring out. */
   stop(key: VoiceKey): void {
     const { context } = this;
     const voice = this.voices.get(key);
     if (!context || !voice) return;
     this.voices.delete(key);
     if (voice.kind === 'drum') return;
+    if (voice.kind === 'mallet') {
+      fadeOut(voice.gain, context.currentTime);
+      return;
+    }
     if (voice.kind === 'sung') {
       voice.note.stop();
       return;
@@ -225,6 +258,10 @@ export class Synth {
 
 /** Longer than the longest drum (the crash) takes to ring out. */
 const MAX_RING_MS = 2000;
+
+function samePitches(a: number[], b: number[]): boolean {
+  return a.length === b.length && a.every((p, i) => p === b[i]);
+}
 
 function fadeOut(gain: GainNode, now: number): void {
   gain.gain.cancelScheduledValues(now);

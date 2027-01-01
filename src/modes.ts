@@ -252,7 +252,7 @@ const BINDINGS: Record<Mode, Binding[]> = {
       key: 'v',
       command: { action: 'chord' }, brief: 'edit the chord',
       description:
-        'go to the Chord field of the highlighted rectangle, opening the Rectangles tab, in a lane with a waveform sound: whole numbers separated by spaces, each a note that many semitones above the pitch, e.g. 4 7 for a major chord; empty for a single note',
+        'go to the Chord field of the highlighted rectangle, opening the Rectangles tab, in a lane with a waveform or marimba sound: whole numbers separated by spaces, each a note that many semitones above the pitch, e.g. 4 7 for a major chord; empty for a single note',
     },
     {
       key: 't',

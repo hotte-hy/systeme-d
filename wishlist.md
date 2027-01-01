@@ -2,13 +2,6 @@
 
 ## Random ideas
 
-- 
-
-- Re-organize the tool bar into some sort of menu system. But not a standard menu structure.
-  Maybe everything based on context menues, with some material anchors for things that
-  are not visible on the screen, e.g. a "Lanes" button that you can right-click on for e.g. "New Lane".
-  Advantage: everything is one click away; no multi-step navigation needed.
-
 - More properties for rectangles, e.g. staccato vs. legato
 
 - Introduce an input line at the top of the tool bar, where patterns can be types in a sysd pattern language.
